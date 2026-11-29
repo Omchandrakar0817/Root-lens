@@ -5,33 +5,69 @@
 @tailwind utilities;
 
 :root { color-scheme: light; }
+:root { --brand-rgb: 84 104 255; }
 .dark { color-scheme: dark; }
 
 html { scroll-behavior: smooth; }
-body { @apply bg-mist font-sans text-slate-800 antialiased dark:bg-ink dark:text-slate-200; }
-h1, h2, h3 { @apply font-display text-slate-900 dark:text-white; }
+body { @apply bg-mist font-sans text-slate-700 antialiased dark:bg-ink dark:text-slate-300; font-variant-numeric: tabular-nums; }
+h1, h2, h3 { @apply font-display text-slate-900 dark:text-white; letter-spacing: -0.03em; text-wrap: balance; }
+p { text-wrap: pretty; }
 a { @apply underline-offset-4; }
-:focus-visible { @apply outline-none ring-2 ring-brand ring-offset-2 ring-offset-white dark:ring-offset-ink; }
+::selection { background: rgb(var(--brand-rgb)); color: #fff; }
+:focus-visible { @apply outline-none ring-2 ring-brand ring-offset-2 ring-offset-white dark:ring-pulse dark:ring-offset-ink; }
+* { scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / .5) transparent; }
+kbd { @apply rounded-md border border-slate-300 bg-white px-1.5 py-0.5 font-sans text-[11px] font-semibold text-slate-600 dark:border-white/20 dark:bg-white/5 dark:text-slate-300; box-shadow: 0 1px 0 rgb(0 0 0 / .15); }
 
 @layer components {
-  .card { @apply rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(11,18,32,.04),0_8px_24px_-12px_rgba(11,18,32,.08)] dark:border-white/10 dark:bg-slate-900/70; }
-  .card-hover { @apply transition duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[0_12px_32px_-12px_rgba(79,70,229,.25)]; }
-  .btn { @apply relative inline-flex min-h-[40px] select-none items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-brand to-indigo-500 bg-[length:200%_100%] px-4 py-2 text-sm font-semibold text-white no-underline shadow-[0_6px_18px_-6px_rgba(79,70,229,.55)] transition duration-200 hover:-translate-y-px hover:bg-[position:100%_0] hover:shadow-[0_10px_26px_-6px_rgba(79,70,229,.65)] active:translate-y-0 active:scale-[.98] disabled:pointer-events-none disabled:opacity-50; }
-  .btn-secondary { @apply inline-flex min-h-[40px] select-none items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white/60 px-4 py-2 text-sm font-semibold text-slate-800 no-underline transition duration-200 hover:-translate-y-px hover:border-brand/50 hover:bg-white active:translate-y-0 active:scale-[.98] disabled:pointer-events-none disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10; }
-  .btn-danger { @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 active:scale-[.98] disabled:opacity-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950; }
-  .btn-ghost { @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 no-underline transition hover:bg-slate-100 active:scale-[.98] dark:text-slate-300 dark:hover:bg-white/10; }
-  .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/30 dark:border-white/15 dark:bg-slate-950 dark:text-slate-100; }
+  .card { @apply relative rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-white/[0.04]; isolation: isolate; }
+  .card-hover { @apply transition duration-200 hover:-translate-y-1 hover:border-brand/50; }
+  /* cursor spotlight inside a card: --mx/--my are set from pointer events */
+  .spot::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity .25s; background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--brand-rgb) / .18), transparent 65%); pointer-events: none; }
+  .spot:hover::before { opacity: 1; }
+  .ticks::before, .ticks::after { content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid rgb(var(--brand-rgb)); pointer-events: none; opacity: 0; transition: opacity .15s; }
+  .ticks::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+  .ticks::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+  .ticks:hover::before, .ticks:hover::after, .ticks-on::before, .ticks-on::after { opacity: 1; }
+
+  /* pill buttons with glow and a light sweep on hover */
+  .btn { @apply relative inline-flex min-h-[44px] select-none items-center justify-center gap-2 overflow-hidden rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white no-underline transition duration-200 disabled:pointer-events-none disabled:opacity-50; box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 8px 28px -10px rgb(84 104 255 / .9); }
+  .btn::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .35) 50%, transparent 65%); transform: translateX(-120%); }
+  .btn:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 16px 38px -10px rgb(84 104 255 / 1); }
+  .btn:hover::after { transform: translateX(120%); transition: transform .7s ease; }
+  .btn:active { transform: translateY(0) scale(.97); }
+  .btn-secondary { @apply inline-flex min-h-[44px] select-none items-center justify-center gap-2 rounded-full border border-slate-300 bg-transparent px-5 py-2.5 text-sm font-semibold text-slate-800 no-underline transition duration-200 hover:border-brand hover:bg-brand/10 active:scale-[.97] disabled:pointer-events-none disabled:opacity-50 dark:border-white/20 dark:text-slate-100 dark:hover:border-pulse dark:hover:bg-white/10; }
+  .btn-danger { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-red-400/70 px-5 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-500/10 active:scale-[.97] disabled:opacity-50 dark:border-red-500/50 dark:text-red-400; }
+  .btn-ghost { @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-slate-600 no-underline transition hover:bg-slate-200/60 active:scale-[.97] dark:text-slate-300 dark:hover:bg-white/10; }
+  .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/30 dark:border-white/15 dark:bg-white/5 dark:text-slate-100; }
   .label { @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300; }
   .muted { @apply text-sm text-slate-500 dark:text-slate-400; }
-  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
   .skeleton { @apply relative overflow-hidden rounded-xl bg-slate-200/70 dark:bg-white/10; }
   .skeleton::after { content: ""; @apply absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/50 to-transparent dark:via-white/10; animation: shimmer 1.4s infinite; }
   .container-x { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+  .rule { @apply border-t border-slate-200 dark:border-white/10; }
 }
 
-.trace { stroke-dasharray: 1400; stroke-dashoffset: 1400; }
+/* outlined display text */
+.text-outline { -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.5px currentColor; }
+
+/* fine grid that lights up around the cursor */
+.grid-bg, .grid-glow { background-size: 56px 56px; }
+.grid-bg { background-image: linear-gradient(to right, rgb(148 163 184 / .12) 1px, transparent 1px), linear-gradient(to bottom, rgb(148 163 184 / .12) 1px, transparent 1px); -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+.grid-glow { background-image: linear-gradient(to right, rgb(var(--brand-rgb) / .7) 1px, transparent 1px), linear-gradient(to bottom, rgb(var(--brand-rgb) / .7) 1px, transparent 1px); -webkit-mask-image: radial-gradient(300px circle at var(--mx, 72%) var(--my, 24%), #000, transparent 70%); mask-image: radial-gradient(300px circle at var(--mx, 72%) var(--my, 24%), #000, transparent 70%); }
+
+.trace { stroke-dasharray: 1600; stroke-dashoffset: 1600; }
+
+/* scroll reveal: only hides content when JS has run */
+.js .reveal { opacity: 0; transform: translateY(28px) scale(.98); transition: opacity .8s cubic-bezier(.2, .7, .2, 1), transform .8s cubic-bezier(.2, .7, .2, 1); }
+.js .reveal.in { opacity: 1; transform: none; }
+
+.tape:hover .tape-track { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
   .trace { stroke-dashoffset: 0; }
+  .js .reveal { opacity: 1; transform: none; }
+  .tape-track { animation: none !important; }
+  .btn:hover, .btn:active, .card-hover:hover { transform: none; }
 }

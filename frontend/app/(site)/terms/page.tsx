@@ -7,7 +7,7 @@ const terms = [
   "Scans are non-intrusive, but you are responsible for the sites you add.",
   "Results, predictions and AI explanations are aids, not guarantees. Verify important findings yourself.",
   "Do not attempt to bypass the address restrictions or abuse the service.",
-  "This is a college project provided as is, without warranty. Availability is not guaranteed.",
+  "RootLens is provided as is, without implied warranty. Monitoring coverage and availability depend on the configured services and monitored targets.",
 ];
 
 export default function TermsPage() {

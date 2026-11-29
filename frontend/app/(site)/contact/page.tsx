@@ -1,5 +1,6 @@
 "use client";
 
+
 import { Mail } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { Button, Empty } from "@/components/ui";
@@ -24,7 +25,7 @@ export default function ContactPage() {
     setOpened(false);
     if (Object.keys(next).length) return;
     const body = `${message}\n\nFrom: ${name} <${email}>`;
-    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Incident RCA message from ${name}`)}&body=${encodeURIComponent(body)}`;
+    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`RootLens message from ${name}`)}&body=${encodeURIComponent(body)}`;
     setOpened(true);
   }
 

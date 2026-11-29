@@ -70,7 +70,10 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
       return api<T>(path, options, false);
     }
     clearSession();
-    if (typeof window !== "undefined") window.location.assign("/login");
+    if (typeof window !== "undefined") {
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.location.assign(`/login?next=${encodeURIComponent(current)}`);
+    }
   }
   if (!response.ok) {
     let detail = response.statusText;

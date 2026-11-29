@@ -15,7 +15,7 @@ export default function HowItWorksPage() {
       <ol className="mt-10 space-y-4">
         {steps.map((s, i) => (
           <li key={s.title} className="card flex gap-4">
-            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gradient-to-br from-brand to-pulse font-bold text-white">{i + 1}</span>
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-brand font-bold text-white">{i + 1}</span>
             <div><h2 className="text-lg font-semibold">{s.title}</h2><p className="muted mt-1 text-[0.95rem]">{s.body}</p></div>
           </li>
         ))}

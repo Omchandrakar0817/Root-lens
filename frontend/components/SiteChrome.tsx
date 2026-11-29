@@ -42,12 +42,12 @@ export function SiteHeader() {
             <Link key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined}
               className={`group relative px-3 py-2 text-sm font-medium no-underline transition-colors ${active(item.href) ? "text-brand dark:text-indigo-300" : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"}`}>
               {item.label}
-              <span className={`absolute inset-x-3 -bottom-px h-0.5 origin-left rounded-full bg-gradient-to-r from-brand to-pulse transition-transform duration-300 ${active(item.href) ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
+              <span className={`absolute inset-x-3 -bottom-px h-0.5 origin-left rounded-full bg-brand transition-transform duration-300 ${active(item.href) ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
             </Link>
           ))}
           <Link href="/dashboard" className={`group relative px-3 py-2 text-sm font-medium no-underline ${pathname.startsWith("/dashboard") ? "text-brand" : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"}`}>
             Dashboard
-            <span className="absolute inset-x-3 -bottom-px h-0.5 origin-left scale-x-0 rounded-full bg-gradient-to-r from-brand to-pulse transition-transform duration-300 group-hover:scale-x-100" />
+            <span className="absolute inset-x-3 -bottom-px h-0.5 origin-left scale-x-0 rounded-full bg-brand transition-transform duration-300 group-hover:scale-x-100" />
           </Link>
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
@@ -55,7 +55,7 @@ export function SiteHeader() {
           {user === undefined ? <div className="h-10 w-40" aria-hidden /> : user ? (
             <>
               <Link href="/settings" className="flex items-center gap-2 rounded-xl px-2 py-1.5 no-underline hover:bg-slate-100 dark:hover:bg-white/10" aria-label="Account settings">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-brand to-pulse text-sm font-bold text-white">{user.full_name.charAt(0).toUpperCase()}</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">{user.full_name.charAt(0).toUpperCase()}</span>
                 <span className="max-w-[8rem] truncate text-sm font-medium">{user.full_name}</span>
               </Link>
               <button className="btn-secondary" onClick={logout}><LogOut className="h-4 w-4" /> Log out</button>
@@ -129,7 +129,7 @@ export function SiteFooter() {
           </nav>
         ))}
       </div>
-      <div className="border-t border-slate-200/70 py-5 text-center text-xs text-slate-500 dark:border-white/10">College project. Not a commercial service.</div>
+      <div className="border-t border-slate-200/70 py-5 text-center text-xs text-slate-500 dark:border-white/10">RootLens monitoring platform.</div>
     </footer>
   );
 }

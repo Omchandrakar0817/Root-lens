@@ -1,35 +1,45 @@
-import { Activity, ShieldCheck } from "lucide-react";
+"use client";
 
-/** Illustrative preview. Values are sample data and labeled as such. */
+import { Activity, Globe2, BellRing, ScanSearch, Stethoscope } from "lucide-react";
+import { useState } from "react";
+
+const stages = [
+  { label: "Sources", icon: Globe2, title: "Websites and servers", text: "Public checks and installed agents provide separate sources of evidence." },
+  { label: "Collection", icon: ScanSearch, title: "Scheduled collection", text: "Checks and host telemetry are stored only as measurements from the configured monitoring services." },
+  { label: "Detection", icon: Activity, title: "Status and anomaly detection", text: "Availability and resource trends are compared against confirmed observations and learned site history." },
+  { label: "RCA", icon: Stethoscope, title: "Evidence-based RCA", text: "Confirmed facts and ranked hypotheses remain clearly separated in the investigation workspace." },
+  { label: "Recovery", icon: BellRing, title: "Actions and notifications", text: "Incident recovery state, reports and configured Brevo notifications keep teams aligned." },
+];
+
 export function HeroPreview() {
-  const d = "M0 92 L40 88 L80 90 L120 84 L160 86 L200 80 L240 83 L280 78 L300 30 L320 18 L340 74 L380 80 L420 76 L460 79 L500 74 L540 77";
+  const [active, setActive] = useState(0);
+  const stage = stages[active];
+  const Icon = stage.icon;
   return (
-    <div className="card relative overflow-hidden p-0" role="img" aria-label="Illustrative sample of the monitoring dashboard. Not live data.">
-      <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-3 dark:border-white/10">
-        <div className="flex items-center gap-2 text-sm font-semibold"><Activity className="h-4 w-4 text-brand" /> Response time</div>
-        <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Sample data</span>
+    <div className="card ticks ticks-on !p-0" aria-label="Interactive RootLens monitoring architecture">
+      <div className="flex items-center justify-between border-b border-slate-300/70 px-4 py-2.5 dark:border-white/10">
+        <div className="flex items-center gap-2 text-sm font-semibold"><Activity className="h-4 w-4 text-brand" /> Monitoring architecture</div>
+        <span className="badge bg-brand-soft text-brand-dark dark:bg-brand/15 dark:text-indigo-300">Architecture</span>
       </div>
-      <div className="p-5">
-        <svg viewBox="0 0 540 120" className="h-36 w-full" aria-hidden>
-          <defs>
-            <linearGradient id="hp" x1="0" x2="1"><stop stopColor="#4F46E5" /><stop offset="1" stopColor="#06B6D4" /></linearGradient>
-            <linearGradient id="hf" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#4F46E5" stopOpacity=".18" /><stop offset="1" stopColor="#4F46E5" stopOpacity="0" /></linearGradient>
-          </defs>
-          <path d={`${d} L540 120 L0 120 Z`} fill="url(#hf)" />
-          <path d={d} className="trace animate-draw" fill="none" stroke="url(#hp)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="320" cy="18" r="5" fill="#F59E0B" />
-        </svg>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
-            <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">Anomaly detected</p>
-            <p className="mt-0.5 text-sm">Response time rose far above the site’s baseline.</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
-            <p className="flex items-center gap-1.5 text-xs font-semibold"><ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Root cause hypotheses</p>
-            <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">Ranked, with the evidence for each.</p>
-          </div>
+      <div className="p-4">
+        <div role="tablist" aria-label="Architecture stages" className="grid grid-cols-5 gap-1">
+          {stages.map((item, index) => (
+            <button key={item.label} type="button" role="tab" aria-selected={active === index} onClick={() => setActive(index)}
+              className={`rounded-lg px-1 py-2 text-[11px] font-semibold transition ${active === index ? "bg-brand text-white" : "bg-slate-100 text-slate-500 hover:text-slate-900 dark:bg-white/5 dark:text-slate-300"}`}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div key={active} className="mt-4 min-h-[170px] rounded-xl border border-slate-200 bg-slate-50 p-5 animate-pop dark:border-white/10 dark:bg-white/[0.03]">
+          <Icon className="h-6 w-6 text-brand dark:text-pulse" />
+          <h3 className="mt-3 text-lg font-semibold">{stage.title}</h3>
+          <p className="muted mt-1 max-w-md">{stage.text}</p>
+        </div>
+        <div className="mt-3 flex items-center gap-2 text-xs text-slate-400" aria-hidden>
+          {stages.map((_, index) => <span key={index} className={`h-1 flex-1 rounded-full ${index <= active ? "bg-brand" : "bg-slate-200 dark:bg-white/10"}`} />)}
         </div>
       </div>
     </div>
   );
 }
+

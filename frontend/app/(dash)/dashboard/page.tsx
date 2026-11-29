@@ -1,11 +1,13 @@
 "use client";
 
-import { Activity, ArrowRight, Globe, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Activity, ArrowRight, Globe, RefreshCw, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Badge, Empty, ErrorState, LinkButton, PageHeader, PageSkeleton, StatusBadge, SyntheticBadge, fmtDate, useLoad } from "@/components/ui";
+import { Badge, Empty, ErrorState, LinkButton, PageHeader, PageSkeleton, StatusBadge, fmtDate, useLoad } from "@/components/ui";
 import { api } from "@/lib/api";
 import { chartAxis, chartTip } from "@/lib/chart";
+import { CountUp, SpotCard } from "@/components/Spot";
 
 type Summary = {
   total_websites: number;
@@ -22,6 +24,14 @@ type Summary = {
 
 export default function DashboardPage() {
   const { data, error, loading, reload } = useLoad(() => api<Summary>("/dashboard"));
+  const [live, setLive] = useState(true);
+  const [updated, setUpdated] = useState<Date | null>(null);
+  useEffect(() => { if (data) setUpdated(new Date()); }, [data]);
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => { if (!document.hidden) void reload(); }, 30000);
+    return () => clearInterval(timer);
+  }, [live, reload]);
   if (loading && !data) return <PageSkeleton rows={2} />;
   if (error || !data) return <ErrorState message={error || "No data returned"} onRetry={reload} />;
 
@@ -46,13 +56,17 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Overview" description="Live figures from your stored measurements." actions={<LinkButton href="/websites" variant="secondary">Manage websites</LinkButton>} />
+      <PageHeader title="Overview" description="Live figures from your stored measurements." actions={<>
+        <button type="button" aria-pressed={live} onClick={() => setLive((value) => !value)} className="btn-secondary !min-h-[40px]"><span className={`h-2 w-2 rounded-full ${live ? "bg-emerald-500" : "bg-slate-400"}`} />{live ? "Live" : "Paused"}{updated ? ` · ${updated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</button>
+        <button type="button" aria-label="Refresh dashboard" onClick={() => void reload()} className="btn-ghost !px-2.5"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>
+        <LinkButton href="/websites" variant="secondary">Manage websites</LinkButton>
+      </>} />
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Summary">
         {cards.map((c) => (
-          <article key={c.label} className="card card-hover">
+          <SpotCard key={c.label} className="card-hover">
             <div className="flex items-center justify-between"><p className="muted">{c.label}</p><span className={`flex h-9 w-9 items-center justify-center rounded-xl ${c.tone}`}><c.icon className="h-4 w-4" /></span></div>
-            <p className="mt-3 font-display text-3xl font-bold">{c.value}</p>
-          </article>
+            <p className="mt-3 font-display text-3xl font-bold"><CountUp value={c.value} /></p>
+          </SpotCard>
         ))}
       </section>
       <section className="grid gap-4 lg:grid-cols-3">
@@ -62,11 +76,11 @@ export default function DashboardPage() {
             <div className="mt-4 h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chart}>
-                  <defs><linearGradient id="rt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4F46E5" stopOpacity=".3" /><stop offset="1" stopColor="#4F46E5" stopOpacity="0" /></linearGradient></defs>
+                  <defs><linearGradient id="rt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5468FF" stopOpacity=".34" /><stop offset="1" stopColor="#22D3EE" stopOpacity="0" /></linearGradient></defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} vertical={false} />
                   <XAxis dataKey="time" {...chartAxis} /><YAxis unit=" ms" width={64} {...chartAxis} />
                   <Tooltip {...chartTip} />
-                  <Area type="monotone" dataKey="ms" name="Response" stroke="#4F46E5" strokeWidth={2} fill="url(#rt)" animationDuration={700} />
+                  <Area type="monotone" dataKey="ms" name="Response" stroke="#5468FF" strokeWidth={2} fill="url(#rt)" animationDuration={700} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -91,10 +105,10 @@ export default function DashboardPage() {
       </section>
       <article className="card">
         <div className="flex items-center justify-between"><h2 className="font-semibold">Recent incidents</h2><Link href="/incidents" className="inline-flex items-center gap-1 text-sm font-semibold text-brand">All incidents <ArrowRight className="h-3.5 w-3.5" /></Link></div>
-        {data.recent_incidents.length === 0 ? <p className="muted mt-3">No open incidents. Synthetic simulator results are kept on the Simulator page.</p> : (
+        {data.recent_incidents.length === 0 ? <p className="muted mt-3">No open incidents.</p> : (
           <ul className="mt-3 divide-y divide-slate-200/80 dark:divide-white/10">
             {data.recent_incidents.map((i) => (
-              <li key={i.public_id}><Link href="/incidents" className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm no-underline hover:text-brand"><span><strong>{i.public_id}</strong> · {i.title}</span><span className="flex items-center gap-2"><StatusBadge status={i.severity} />{i.is_simulated && <SyntheticBadge />}<span className="muted">{fmtDate(i.detected_at)}</span></span></Link></li>
+              i.is_simulated ? null : <li key={i.public_id}><Link href="/incidents" className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm no-underline hover:text-brand"><span><strong>{i.public_id}</strong> · {i.title}</span><span className="flex items-center gap-2"><StatusBadge status={i.severity} /><span className="muted">{fmtDate(i.detected_at)}</span></span></Link></li>
             ))}
           </ul>
         )}

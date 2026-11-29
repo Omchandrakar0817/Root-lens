@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Badge, Button, ErrorState, PageHeader, PageSkeleton, StatusBadge, SyntheticBadge, Tabs, fmtDate, useLoad, useToast } from "@/components/ui";
+import { Badge, Button, ErrorState, PageHeader, PageSkeleton, StatusBadge, Tabs, fmtDate, useLoad, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { chartAxis, chartTip } from "@/lib/chart";
+import { UptimeStrip } from "@/components/UptimeStrip";
 
 type Finding = { message: string; severity: string };
 type Payload = {
@@ -37,16 +38,38 @@ export default function WebsiteDetailPage() {
 
   async function scan() {
     setScanning(true);
-    try { const r = await api<{ detail: string; execution: string }>(`/websites/${id}/scans`, { method: "POST" }); toast("success", `${r.detail} (${r.execution}).`); await reload(); }
+    try {
+      const r = await api<{ detail: string; execution: string }>(`/websites/${id}/scans`, { method: "POST" });
+      if (r.execution === "inline") {
+        toast("success", r.detail);
+        await reload();
+        return;
+      }
+      toast("info", "Scan queued. Waiting for results.");
+      for (let attempt = 0; attempt < 15; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        const jobs = await api<{ status: string; is_simulated: boolean; error_message: string | null }[]>(`/websites/${id}/scans`);
+        const latest = jobs.find((job) => !job.is_simulated);
+        if (!latest || ["queued", "running"].includes(latest.status)) continue;
+        if (latest.status === "succeeded" || latest.status === "finished") toast("success", "Scan finished. Results are ready.");
+        else toast("error", latest.error_message || "Scan failed.");
+        await reload();
+        return;
+      }
+      toast("error", "The scan is still running. Refresh to view its result.");
+    }
     catch (e) { toast("error", e instanceof Error ? e.message : "Scan failed"); } finally { setScanning(false); }
   }
 
   if (loading && !data) return <PageSkeleton rows={2} />;
   if (error || !data) return <ErrorState message={error || "Not found"} onRetry={reload} />;
   const { website, availability, security, seo, performance, scans, anomalies, incidents } = data;
+  const realScans = scans.filter((scan) => !scan.is_simulated);
+  const realAnomalies = anomalies.filter((anomaly) => !anomaly.is_simulated);
+  const realIncidents = incidents.filter((incident) => !incident.is_simulated);
   const chart = [...(availability.points || [])].reverse().filter((p) => p.response_time_ms != null).map((p) => ({ time: new Date(p.checked_at).toLocaleString(), ms: p.response_time_ms, anomaly: null as number | null }));
   const chronologicalPoints = [...(availability.points || [])].reverse().filter((point) => point.response_time_ms != null);
-  for (const anomaly of anomalies.filter((item) => !item.is_simulated && item.record_type === "anomaly" && item.metric === "response_time_ms" && item.value != null)) {
+  for (const anomaly of realAnomalies.filter((item) => item.record_type === "anomaly" && item.metric === "response_time_ms" && item.value != null)) {
     const anomalyTime = new Date(anomaly.detected_at).getTime();
     let nearest = 0;
     let nearestDistance = Number.POSITIVE_INFINITY;
@@ -64,13 +87,14 @@ export default function WebsiteDetailPage() {
   return (
     <div className="space-y-6">
       <Link href="/websites" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 no-underline hover:text-brand dark:text-slate-400"><ArrowLeft className="h-4 w-4" /> All websites</Link>
-      <PageHeader title={website.name} description={<span className="break-all">{website.url}</span>} actions={<><StatusBadge status={website.latest_status} /><Button loading={scanning} onClick={scan}><ScanSearch className="h-4 w-4" /> Scan now</Button></>} />
+      <PageHeader title={website.name} description={<span className="break-all">{website.url}</span>} actions={<><StatusBadge status={website.latest_status} /><Button loading={scanning} onClick={scan}><ScanSearch className="h-4 w-4" /> Analyze now</Button></>} />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       <div key={tab} className="animate-pop space-y-4">
         {tab === "availability" && (
-          <section className="card">
+          <section className="card ticks">
             <h2 className="font-semibold">Availability{availability.uptime_percent != null ? ` · ${availability.uptime_percent}% of stored checks` : ""}</h2>
             {availability.message && <p className="muted mt-2">{availability.message}</p>}
+            {(availability.points || []).length > 0 && <div className="mt-4"><UptimeStrip points={availability.points} /></div>}
             {chart.length >= 2 ? <div className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={chart}><CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} vertical={false} /><XAxis dataKey="time" hide /><YAxis unit=" ms" width={64} {...chartAxis} /><Tooltip {...chartTip} /><Line dataKey="ms" name="Response history" stroke="#4F46E5" strokeWidth={2} dot={false} animationDuration={700} /><Line type="monotone" dataKey="anomaly" name="Anomaly" stroke="none" dot={{ r: 4, fill: "#fb923c", strokeWidth: 0 }} connectNulls={false} /></LineChart></ResponsiveContainer></div> : <p className="muted mt-3">Response history appears after at least 2 real measurements.</p>}
             <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="muted"><tr><th className="py-2 pr-4 font-medium">Checked</th><th className="pr-4 font-medium">Result</th><th className="pr-4 font-medium">HTTP</th><th className="pr-4 font-medium">Time</th><th className="font-medium">Error</th></tr></thead>
               <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">{(availability.points || []).slice(0, 8).map((p, i) => <tr key={p.checked_at + i}><td className="whitespace-nowrap py-2 pr-4">{fmtDate(p.checked_at)}</td><td className="pr-4"><Badge tone={p.is_up ? "green" : "red"}>{p.is_up ? "up" : "not up"}</Badge></td><td className="pr-4">{p.http_status ?? "—"}</td><td className="pr-4">{p.response_time_ms ?? "—"} ms</td><td>{p.error_type || "ok"}</td></tr>)}</tbody></table></div>
@@ -102,10 +126,10 @@ export default function WebsiteDetailPage() {
         )}
         {tab === "anomalies" && (
           <section className="card"><h2 className="font-semibold">Anomaly detection</h2>
-            {anomalies.length === 0 ? <p className="muted mt-2">No anomaly records yet. Run several scans to build a baseline.</p> : (
-              <ul className="mt-3 space-y-2 text-sm">{anomalies.slice(0, 10).map((a) => (
+            {realAnomalies.length === 0 ? <p className="muted mt-2">No anomaly records yet. Run several scans to build a baseline.</p> : (
+              <ul className="mt-3 space-y-2 text-sm">{realAnomalies.slice(0, 10).map((a) => (
                 <li key={a.id} className={`rounded-xl border p-3 ${a.is_anomaly ? "border-orange-300 bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/10" : "border-slate-200 dark:border-white/10"}`}>
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{a.metric}</span><Badge tone="slate">{a.method}</Badge><Badge tone={a.model_trained ? "indigo" : "slate"}>{a.model_trained ? "model trained" : "no model yet"}</Badge>{a.is_anomaly ? <Badge tone="orange">Anomaly</Badge> : <Badge tone="green">Normal</Badge>}{a.is_simulated && <SyntheticBadge />}</div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{a.metric}</span><Badge tone="slate">{a.method}</Badge><Badge tone={a.model_trained ? "indigo" : "slate"}>{a.model_trained ? "model trained" : "no model yet"}</Badge>{a.is_anomaly ? <Badge tone="orange">Anomaly</Badge> : <Badge tone="green">Normal</Badge>}</div>
                   <p className="muted mt-1">value {a.value ?? "—"} · baseline {a.baseline ?? "—"} · score {a.score ?? "—"}</p>{a.evidence?.note && <p className="muted">{a.evidence.note}</p>}
                 </li>))}</ul>)}
           </section>
@@ -113,10 +137,10 @@ export default function WebsiteDetailPage() {
         {tab === "incidents" && (
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="card"><h2 className="font-semibold">Incidents for this website</h2>
-              {incidents.length === 0 ? <p className="muted mt-2">No incidents recorded.</p> : <ul className="mt-3 divide-y divide-slate-200/70 text-sm dark:divide-white/10">{incidents.map((i) => <li key={i.id} className="py-2.5"><Link href={`/incidents/${i.id}`} className="font-semibold text-brand">{i.public_id}</Link> · {i.title}<div className="mt-1 flex flex-wrap items-center gap-2"><StatusBadge status={i.severity} /><StatusBadge status={i.status} />{i.is_simulated && <SyntheticBadge />}<span className="muted">{fmtDate(i.detected_at)}</span></div></li>)}</ul>}
+              {realIncidents.length === 0 ? <p className="muted mt-2">No incidents recorded.</p> : <ul className="mt-3 divide-y divide-slate-200/70 text-sm dark:divide-white/10">{realIncidents.map((i) => <li key={i.id} className="py-2.5"><Link href={`/incidents/${i.id}`} className="font-semibold text-brand">{i.public_id}</Link> · {i.title}<div className="mt-1 flex flex-wrap items-center gap-2"><StatusBadge status={i.severity} /><StatusBadge status={i.status} /><span className="muted">{fmtDate(i.detected_at)}</span></div></li>)}</ul>}
             </section>
             <section className="card"><h2 className="font-semibold">Scan history</h2>
-              {scans.length === 0 ? <p className="muted mt-2">No scans stored.</p> : <ul className="mt-3 divide-y divide-slate-200/70 text-sm dark:divide-white/10">{scans.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><span>{fmtDate(s.created_at)} · {s.trigger}</span><span className="flex gap-2"><StatusBadge status={s.status} />{s.is_simulated && <SyntheticBadge />}</span></li>)}</ul>}
+              {realScans.length === 0 ? <p className="muted mt-2">No scans stored.</p> : <ul className="mt-3 divide-y divide-slate-200/70 text-sm dark:divide-white/10">{realScans.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><span>{fmtDate(s.created_at)} · {s.trigger}</span><span className="flex gap-2"><StatusBadge status={s.status} /></span></li>)}</ul>}
             </section>
           </div>
         )}

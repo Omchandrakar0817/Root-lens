@@ -13,8 +13,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const [safeNext, setSafeNext] = useState("/dashboard");
 
-  useEffect(() => { if (loadSession()) router.replace("/dashboard"); }, [router]);
+  useEffect(() => {
+    const nextParam = new URLSearchParams(window.location.search).get("next");
+    const next = nextParam?.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/dashboard";
+    setSafeNext(next);
+    if (loadSession()) router.replace(next);
+  }, [router]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,7 +39,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     try {
       const session = await api<Session>(register ? "/auth/register" : "/auth/login", { method: "POST", body: JSON.stringify(register ? { full_name, email, password } : { email, password }) });
       saveSession(session);
-      router.push("/dashboard");
+      router.push(safeNext);
     } catch (err) {
       setError(err instanceof Error ? err.message : register ? "Registration failed" : "Login failed");
       setPending(false);

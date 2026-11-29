@@ -1,10 +1,10 @@
 "use client";
 
-import { Globe, Play, Pause, ScanSearch, Square, Trash2 } from "lucide-react";
+import { Copy, Download, Globe, Play, Pause, ScanSearch, Square, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { Badge, Button, ConfirmDialog, Empty, ErrorState, LinkButton, PageHeader, PageSkeleton, fmtDate, useLoad, useToast } from "@/components/ui";
-import { api } from "@/lib/api";
+import { Badge, Button, ConfirmDialog, Dialog, Empty, ErrorState, LinkButton, PageHeader, PageSkeleton, fmtDate, useLoad, useToast } from "@/components/ui";
+import { API_URL, api } from "@/lib/api";
 
 type Site = { id: string; name: string; url: string; monitoring_state: string; latest_status: string; latest_checked_at: string | null; interval_seconds: number | null };
 type SiteMetrics = {
@@ -12,6 +12,8 @@ type SiteMetrics = {
   security: { message?: string; https_available?: boolean; cert_valid?: boolean | null };
   performance: { strategy: string; available: boolean; performance_score: number | null }[];
 };
+type NewAgent = { id: string; name: string; token: string };
+type ScanJob = { id: string; status: string; is_simulated: boolean; error_message: string | null };
 const intervals = [[300, "5 min"], [900, "15 min"], [1800, "30 min"], [3600, "1 hour"]] as const;
 
 function statusDisplay(status: string) {
@@ -84,6 +86,11 @@ export default function WebsitesPage() {
   const [busy, setBusy] = useState("");
   const [toDelete, setToDelete] = useState<Site | null>(null);
   const [every, setEvery] = useState<Record<string, number>>({});
+  const [setupSite, setSetupSite] = useState<Site | null>(null);
+  const [agentName, setAgentName] = useState("");
+  const [agentApiUrl, setAgentApiUrl] = useState("");
+  const [newAgent, setNewAgent] = useState<NewAgent | null>(null);
+  const [creatingAgent, setCreatingAgent] = useState(false);
 
   async function addSite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -112,20 +119,74 @@ export default function WebsitesPage() {
       await api(`/websites/${site.id}/monitoring`, { method: "POST", body: JSON.stringify({ state, interval_seconds: every[site.id] || site.interval_seconds || 900 }) });
       return state === "active" ? "Monitoring is active. Scheduled runs need Redis and a worker." : `Monitoring ${state}.`;
     });
-  const scan = (site: Site) => run(`${site.id}:scan`, async () => {
-    const r = await api<{ detail: string; execution: string }>(`/websites/${site.id}/scans`, { method: "POST" });
-    if (r.execution === "queued") {
-      window.setTimeout(() => void reload(), 3000);
-      window.setTimeout(() => void reload(), 10000);
+  const scan = async (site: Site) => {
+    setBusy(`${site.id}:scan`);
+    try {
+      const r = await api<{ detail: string; execution: string; scan_id?: string }>(`/websites/${site.id}/scans`, { method: "POST" });
+      if (r.execution === "inline") {
+        toast("success", r.detail);
+        await reload();
+        return;
+      }
+      toast("info", "Scan queued. Waiting for the worker to finish.");
+      for (let attempt = 0; attempt < 15; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        const jobs = await api<ScanJob[]>(`/websites/${site.id}/scans`);
+        const latest = jobs.find((job) => !job.is_simulated);
+        if (!latest || ["queued", "running"].includes(latest.status)) continue;
+        if (latest.status === "succeeded" || latest.status === "finished") {
+          toast("success", "Scan finished. Results are ready.");
+        } else {
+          toast("error", latest.error_message || "Scan failed.");
+        }
+        await reload();
+        return;
+      }
+      toast("error", "The scan is still running. Refresh this page later to view results.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "Could not start scan");
+    } finally {
+      setBusy("");
     }
-    return `${r.detail} (${r.execution}).`;
-  });
+  };
   const remove = async () => {
     if (!toDelete) return;
     const site = toDelete;
     await run(`${site.id}:delete`, async () => { await api(`/websites/${site.id}`, { method: "DELETE" }); return `“${site.name}” deleted.`; });
     setToDelete(null);
   };
+  function beginAgentSetup(site: Site) {
+    const apiBase = new URL(API_URL, window.location.origin).toString().replace(/\/$/, "");
+    setSetupSite(site);
+    setAgentName(`${site.name} host`);
+    setAgentApiUrl(`${apiBase}/agents/ingest`);
+    setNewAgent(null);
+  }
+  async function createAgent() {
+    if (!setupSite) return;
+    setCreatingAgent(true);
+    try {
+      const created = await api<NewAgent>("/agents", {
+        method: "POST",
+        body: JSON.stringify({ name: agentName.trim(), website_id: setupSite.id }),
+      });
+      setNewAgent(created);
+      toast("success", "Agent registered. Its token is shown only once.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "Could not register agent");
+    } finally {
+      setCreatingAgent(false);
+    }
+  }
+  async function copyAgentToken() {
+    if (!newAgent) return;
+    try {
+      await navigator.clipboard.writeText(newAgent.token);
+      toast("success", "Agent token copied.");
+    } catch {
+      toast("error", "Clipboard access was unavailable. Select and copy the token.");
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -149,6 +210,7 @@ export default function WebsitesPage() {
               <WebsiteMetrics site={site} />
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Button loading={busy === `${site.id}:scan`} onClick={() => scan(site)}><ScanSearch className="h-4 w-4" /> Scan now</Button>
+                <Button variant="secondary" onClick={() => beginAgentSetup(site)}><Download className="h-4 w-4" /> Download agent</Button>
                 <label className="sr-only" htmlFor={`int-${site.id}`}>Check interval</label>
                 <select id={`int-${site.id}`} className="input !w-auto !py-2" value={every[site.id] || site.interval_seconds || 900} onChange={(e) => setEvery({ ...every, [site.id]: Number(e.target.value) })}>
                   {intervals.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -164,6 +226,26 @@ export default function WebsitesPage() {
         </div>
       )}
       <ConfirmDialog open={!!toDelete} title="Delete website?" body={toDelete ? `“${toDelete.name}” and all of its history will be removed permanently.` : ""} confirmLabel="Delete" loading={!!toDelete && busy === `${toDelete.id}:delete`} onConfirm={remove} onCancel={() => setToDelete(null)} />
+      <Dialog open={!!setupSite} title={newAgent ? "Agent registered" : "Set up a server agent"} onClose={() => { setSetupSite(null); setNewAgent(null); }}>
+        {!newAgent ? (
+          <div className="space-y-4">
+            <p className="muted">This host will report its own measurements for {setupSite?.name}. Register another host with a distinct name to keep its data separate.</p>
+            <div><label className="label" htmlFor="agent-name">Host name</label><input id="agent-name" className="input" value={agentName} maxLength={120} onChange={(event) => setAgentName(event.target.value)} /></div>
+            <div><label className="label" htmlFor="agent-api-url">Telemetry API URL</label><input id="agent-api-url" className="input" value={agentApiUrl} onChange={(event) => setAgentApiUrl(event.target.value)} /></div>
+            <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setSetupSite(null)}>Cancel</Button><Button loading={creatingAgent} disabled={!agentName.trim() || !agentApiUrl.trim()} onClick={createAgent}>Create agent</Button></div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="muted">Download the single-file agent. Its token is shown once and is entered through a hidden prompt when the agent starts.</p>
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10"><p className="text-xs font-semibold uppercase text-amber-900 dark:text-amber-200">One-time agent token</p><code className="mt-2 block break-all text-sm">{newAgent.token}</code><Button variant="secondary" className="mt-3" onClick={copyAgentToken}><Copy className="h-4 w-4" /> Copy token</Button></div>
+            <a className="btn-secondary w-full" href={`${API_URL}/agents/download`} download><Download className="h-4 w-4" /> Download Python agent</a>
+            <div><h3 className="text-sm font-semibold">Windows PowerShell</h3><pre className="mt-2 overflow-x-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-100">{`py -m pip install --user psutil httpx\n$env:ROOTLENS_API_URL = '${agentApiUrl}'\npy .\\rootlens_monitoring_agent.py`}</pre></div>
+            <div><h3 className="text-sm font-semibold">Linux</h3><pre className="mt-2 overflow-x-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-100">{`python3 -m pip install --user psutil httpx\nexport ROOTLENS_API_URL='${agentApiUrl}'\npython3 ./rootlens_monitoring_agent.py`}</pre></div>
+            <p className="muted text-xs">The agent prompts for the token without echoing it. Use HTTPS for production endpoints. Revoke or rotate this token from Server monitoring.</p>
+            <div className="flex justify-end"><Button onClick={() => { setSetupSite(null); setNewAgent(null); }}>Done</Button></div>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

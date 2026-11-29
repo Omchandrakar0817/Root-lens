@@ -2,11 +2,11 @@
 
 import { Download, FileText } from "lucide-react";
 import { useState } from "react";
-import { Button, ErrorState, PageHeader, PageSkeleton, SyntheticBadge, fmtDate, useLoad, useToast } from "@/components/ui";
+import { Button, ErrorState, PageHeader, PageSkeleton, fmtDate, useLoad, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 
 type Report = { id: string; title: string; created_at: string };
-type Full = Report & { content: { sections: { website: string; url: string; status: string; latest_checked_at?: string | null; samples: number; uptime_percent: number | null; incidents: { public_id: string; title: string; severity?: string; status?: string; symptoms?: string[]; simulated: boolean }[]; recent_scans?: { status: string; trigger: string; created_at: string; simulated: boolean }[]; rca?: { incident: string; observed_problem: string; hypotheses: unknown[]; recommended_actions: string[]; preventive_measures: string[] }[]; ai_insights?: { incident: string; source: string; content: Record<string, unknown> }[] }[] } };
+type Full = Report & { content: { sections: { website: string; url: string; status: string; latest_checked_at?: string | null; samples: number; uptime_percent: number | null; incidents: { public_id: string; title: string; severity?: string; status?: string; symptoms?: string[]; simulated: boolean }[]; recent_scans?: { status: string; trigger: string; created_at: string; simulated: boolean }[]; rca?: { incident: string; observed_problem: string; hypotheses: unknown[]; recommended_actions: string[]; preventive_measures: string[] }[]; ai_insights?: { incident: string; source: string; content: Record<string, unknown> }[]; host_telemetry?: { sample_count: number; latest: Record<string, number | string | null>; resource_anomalies: unknown[]; forecasts: unknown[] } }[] } };
 
 export default function ReportsPage() {
   const toast = useToast();
@@ -26,10 +26,18 @@ export default function ReportsPage() {
   }
   function download() {
     if (!current) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(current.content, null, 2)], { type: "application/json" }));
+    const content = {
+      ...current.content,
+      sections: current.content.sections.map((section) => ({
+        ...section,
+        incidents: section.incidents.filter((incident) => !incident.simulated),
+        recent_scans: (section.recent_scans || []).filter((scan) => !scan.simulated),
+      })),
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(content, null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `${current.title.replace(/\s+/g, "-").toLowerCase()}.json`; a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   if (loading && !rows) return <PageSkeleton rows={1} />;
@@ -49,8 +57,9 @@ export default function ReportsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">{current.title}</h2><Button variant="secondary" onClick={download}><Download className="h-4 w-4" /> Download JSON</Button></div>
             <div className="mt-4 space-y-4">{current.content.sections.length === 0 ? <p className="muted">No live websites to include.</p> : current.content.sections.map((s) => (
               <article key={s.url} className="rounded-xl border border-slate-200 p-4 dark:border-white/10"><h3 className="font-medium">{s.website}</h3><p className="muted break-all">{s.url} · {s.status} · samples {s.samples} · uptime {s.uptime_percent ?? "n/a"}</p><p className="muted text-xs">Last scan: {s.latest_checked_at ? fmtDate(s.latest_checked_at) : "Not checked"}</p>
-                <p className="mt-2 text-sm">Recent scans: {(s.recent_scans || []).length}</p><p className="muted text-xs">RCA records: {(s.rca || []).length} · AI insights: {(s.ai_insights || []).length}</p>
-                <ul className="mt-2 space-y-1 text-sm">{s.incidents.map((i) => <li key={i.public_id}>{i.public_id}: {i.title} {i.simulated && <SyntheticBadge />}</li>)}</ul></article>))}</div>
+                <p className="mt-2 text-sm">Recent scans: {(s.recent_scans || []).filter((scan) => !scan.simulated).length}</p><p className="muted text-xs">RCA records: {(s.rca || []).length} · AI insights: {(s.ai_insights || []).length}</p>
+                {s.host_telemetry && <p className="muted mt-2 text-xs">Host telemetry samples: {s.host_telemetry.sample_count} · anomalies: {s.host_telemetry.resource_anomalies.length} · forecasts: {s.host_telemetry.forecasts.length}</p>}
+                <ul className="mt-2 space-y-1 text-sm">{s.incidents.filter((i) => !i.simulated).map((i) => <li key={i.public_id}>{i.public_id}: {i.title}</li>)}</ul></article>))}</div>
           </>)}
         </section>
       </div>

@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacy policy" };
 const sections: [string, string[]][] = [
   ["What the app stores", ["Account details: your name, email address and notification and theme preferences.", "Monitoring data: the websites you add, scan results, measurements, anomaly records, incidents, AI notes and reports.", "Agent tokens if you create a monitoring agent. A token is shown once when created."]],
   ["What stays in your browser", ["Your login session (access and refresh tokens) is kept in sessionStorage and is removed when you log out or close the tab.", "Your theme choice is kept in localStorage.", "The frontend does not set advertising or analytics cookies."]],
-  ["Third-party services", ["Websites you add are checked by the backend. When a PageSpeed key is configured, the website URL is sent to Google PageSpeed Insights.", "When a Gemini key is configured, incident evidence may be sent to Google Gemini to produce an explanation.", "Data is hosted using the services the site owner configures, such as Supabase and Upstash."]],
+  ["Third-party services", ["Websites you add are checked by the backend. When a PageSpeed key is configured, the website URL is sent to Google PageSpeed Insights.", "When a Gemini key is configured, incident evidence may be sent to Google Gemini to produce an explanation.", "When Brevo or SMTP is configured and email notifications are enabled, incident and recovery events may be sent through that provider.", "Data is hosted using the services the site owner configures, such as Supabase and Upstash."]],
   ["Your choices", ["You can delete a website, which removes its history.", "You can log out to revoke your session."]],
 ];
 

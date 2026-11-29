@@ -4,7 +4,7 @@ import { ArrowLeft, CheckCheck, RotateCcw, Sparkles, Eye } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { Badge, Button, ErrorState, PageHeader, PageSkeleton, StatusBadge, SyntheticBadge, fmtDate, useLoad, useToast } from "@/components/ui";
+import { Badge, Button, ErrorState, PageHeader, PageSkeleton, StatusBadge, fmtDate, useLoad, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 
 type Detail = {
@@ -34,12 +34,12 @@ export default function IncidentDetailPage() {
 
   if (loading && !row) return <PageSkeleton rows={2} />;
   if (error || !row) return <ErrorState message={error || "Incident not found"} onRetry={reload} />;
+  if (row.is_simulated) return <ErrorState message="This legacy synthetic incident is excluded from normal incident management." onRetry={undefined} />;
 
   return (
     <div className="space-y-6">
       <Link href="/incidents" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 no-underline hover:text-brand dark:text-slate-400"><ArrowLeft className="h-4 w-4" /> All incidents</Link>
-      <PageHeader title={row.title} description={`${row.public_id} · ${row.category}`} actions={<><StatusBadge status={row.severity} /><StatusBadge status={row.status} />{row.is_simulated && <SyntheticBadge />}</>} />
-      {row.is_simulated && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">Synthetic educational incident. No public website was contacted.</p>}
+      <PageHeader title={row.title} description={`${row.public_id} · ${row.category}`} actions={<><StatusBadge status={row.severity} /><StatusBadge status={row.status} /></>} />
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" loading={busy === "acknowledge"} onClick={() => act("acknowledge")}><Eye className="h-4 w-4" /> Acknowledge</Button>
         <Button loading={busy === "resolve"} onClick={() => act("resolve")}><CheckCheck className="h-4 w-4" /> Resolve</Button>

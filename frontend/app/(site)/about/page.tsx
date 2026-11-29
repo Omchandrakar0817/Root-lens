@@ -16,7 +16,7 @@ export default function AboutPage() {
     <div className="container-x max-w-4xl py-16">
       <h1 className="text-4xl font-bold">About this project</h1>
       <p className="mt-4 text-lg text-slate-600 dark:text-slate-300">
-        Incident RCA is a final-year engineering project: an AI-based incident prediction and root cause analysis system for application monitoring.
+        RootLens is an engineering project for real website monitoring, host telemetry and evidence-based incident root cause analysis.
       </p>
       <div className="mt-10 space-y-8">
         <section><h2 className="text-2xl font-bold">The problem</h2><p className="muted mt-2 text-base">Basic uptime checks tell you a site is down, but not why. Teams then spend time matching symptoms to causes by hand, and noisy alerts make real incidents easy to miss.</p></section>
@@ -26,7 +26,7 @@ export default function AboutPage() {
             <li>Collect real availability, security, SEO and performance measurements for public websites.</li>
             <li>Detect abnormal behavior from each site’s own history.</li>
             <li>Explain incidents with ranked, evidence-backed hypotheses.</li>
-            <li>Keep confirmed facts, hypotheses and synthetic data clearly separate.</li>
+            <li>Keep confirmed facts, hypotheses and real incident recovery state clearly separate.</li>
           </ul>
         </section>
         <section><h2 className="text-2xl font-bold">How AI helps</h2><p className="muted mt-2 text-base">A machine-learning model flags measurements that deviate from a site’s normal pattern. A rule-based engine ranks likely causes from the evidence. Gemini turns that evidence into a plain-language explanation when it is available, and the system falls back to rule-based text when it is not.</p></section>

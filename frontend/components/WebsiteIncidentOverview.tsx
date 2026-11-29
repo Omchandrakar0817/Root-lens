@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, Button, ErrorState, PageSkeleton, StatusBadge, SyntheticBadge, fmtDate, useLoad, useToast } from "@/components/ui";
+import { Badge, Button, ErrorState, PageSkeleton, StatusBadge, fmtDate, useLoad, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 
 type Website = { id: string; name: string; url: string; latest_status: string; latest_checked_at: string | null };
@@ -76,14 +76,14 @@ export function WebsiteIncidentOverview() {
   }
   const savedInsights = new Map<string, Insight>();
   for (const insight of data.insights) {
-    if (insight.incident_id && !savedInsights.has(insight.incident_id)) savedInsights.set(insight.incident_id, insight);
+    if (!insight.is_simulated && insight.incident_id && !savedInsights.has(insight.incident_id)) savedInsights.set(insight.incident_id, insight);
   }
 
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div><h2 className="text-xl font-semibold">Website incident overview</h2><p className="muted text-sm">Live monitoring status and incident analysis for every monitored website.</p></div>
-        <Link href="/incidents?simulated=false" className="text-sm font-semibold text-brand">Live incident history</Link>
+        <Link href="/incidents" className="text-sm font-semibold text-brand">Incident history</Link>
       </div>
       {data.websites.length === 0 ? <p className="card muted text-sm">No monitored websites yet.</p> : (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -105,18 +105,17 @@ export function WebsiteIncidentOverview() {
                   const saved = fresh[incident.id] || savedInsights.get(incident.id);
                   return (
                     <div key={incident.id} className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
-                      <div className="flex flex-wrap items-center gap-2"><Badge tone="slate">{incident.public_id}</Badge><StatusBadge status={incident.severity} /><StatusBadge status={incident.status} />{incident.is_simulated && <SyntheticBadge />}</div>
+                      <div className="flex flex-wrap items-center gap-2"><Badge tone="slate">{incident.public_id}</Badge><StatusBadge status={incident.severity} /><StatusBadge status={incident.status} /></div>
                       <p className="mt-2 text-sm font-semibold">{incident.title}</p>
                       <p className="muted mt-1 text-sm">{incident.symptoms?.length ? incident.symptoms.join(" · ") : "No additional error detail recorded."}</p>
                       <p className="muted mt-1 text-xs">{fmtDate(incident.detected_at)}</p>
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <Link href={`/incidents/${incident.id}`} className="text-sm font-semibold text-brand">View RCA</Link>
-                        {!incident.is_simulated && <Button variant="secondary" loading={busy === incident.id} onClick={() => analyze(incident)}>Analyze</Button>}
-                        {incident.is_simulated && <span className="muted text-xs">Rule-based only; Gemini is bypassed for simulations.</span>}
+                        <Button variant="secondary" loading={busy === incident.id} onClick={() => analyze(incident)}>Analyze</Button>
                       </div>
                       {saved && (
                         <div className="mt-3 border-t border-slate-200 pt-3 text-sm dark:border-white/10">
-                          <div className="flex flex-wrap items-center gap-2"><Badge tone={saved.source === "gemini" ? "indigo" : "slate"}>{sourceLabel(saved.source)}</Badge>{saved.is_simulated && <SyntheticBadge />}</div>
+                          <div className="flex flex-wrap items-center gap-2"><Badge tone={saved.source === "gemini" ? "indigo" : "slate"}>{sourceLabel(saved.source)}</Badge></div>
                           {saved.content.summary && <p className="mt-2">{saved.content.summary}</p>}
                           {saved.content.confidence_note && <p className="muted mt-1 text-xs">{saved.content.confidence_note}</p>}
                           <ActionList title="Likely causes" items={saved.content.likely_causes} />
@@ -132,7 +131,6 @@ export function WebsiteIncidentOverview() {
           })}
         </div>
       )}
-      {data.incidents.some((incident) => incident.is_simulated) && <p className="muted text-xs">Synthetic incidents are kept separate from monitored websites. <Link href="/incidents?simulated=true" className="font-semibold text-brand">View synthetic incidents</Link></p>}
     </section>
   );
 }

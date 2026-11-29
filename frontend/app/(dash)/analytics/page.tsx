@@ -2,7 +2,7 @@
 
 import { BarChart3 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Badge, Empty, ErrorState, PageHeader, PageSkeleton, SyntheticBadge, useLoad } from "@/components/ui";
+import { Badge, Empty, ErrorState, PageHeader, PageSkeleton, useLoad } from "@/components/ui";
 import { api } from "@/lib/api";
 import { chartAxis, chartTip } from "@/lib/chart";
 
@@ -27,7 +27,8 @@ function ForecastLineChart({ forecast }: { forecast: Point }) {
     const projected = Math.round((forecast.value as number - slope * (horizonSteps - step)) * 1000) / 1000;
     return { time: `Forecast ${step}`, forecast: projected };
   });
-  return <div className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={chart}><CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} vertical={false} /><XAxis dataKey="time" minTickGap={24} {...chartAxis} /><YAxis unit=" ms" width={64} {...chartAxis} /><Tooltip {...chartTip} /><Legend /><Line type="linear" dataKey="forecast" name="Forecast" stroke="#10b981" strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3, fill: "#10b981" }} /></LineChart></ResponsiveContainer></div>;
+  const unit = forecast.metric === "response_time_ms" ? " ms" : "%";
+  return <div className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={chart}><CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} vertical={false} /><XAxis dataKey="time" minTickGap={24} {...chartAxis} /><YAxis unit={unit} width={64} domain={forecast.metric === "response_time_ms" ? undefined : [0, 100]} {...chartAxis} /><Tooltip {...chartTip} /><Legend /><Line type="linear" dataKey="forecast" name="Forecast" stroke="#10b981" strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3, fill: "#10b981" }} /></LineChart></ResponsiveContainer></div>;
 }
 
 export default function AnalyticsPage() {
@@ -39,6 +40,8 @@ export default function AnalyticsPage() {
   if (loading && !data) return <PageSkeleton rows={1} />;
   if (error || !data) return <ErrorState message={error || "No data"} onRetry={reload} />;
   const analytics = data.analytics;
+  const realAnomalies = analytics.anomalies.filter((point) => !point.is_simulated);
+  const realForecasts = analytics.forecasts.filter((point) => !point.is_simulated);
   const chart = analytics.anomalies.filter((i) => !i.is_simulated && i.score != null).slice(0, 12).reverse().map((i) => ({ label: new Date(i.detected_at).toLocaleDateString(), score: i.score }));
   return (
     <div className="space-y-6">
@@ -55,18 +58,18 @@ export default function AnalyticsPage() {
           {forecast?.value != null ? <p className="muted mt-3 text-xs">Forecast details are shown in the Forecasts section.</p> : <><p className="muted mt-3 text-xs">Forecast progress: {Math.min(sampleCount, 20)} / 20 real samples</p><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, sampleCount / 20 * 100)}%` }} /></div></>}
         </article>;
       })}</section>
-      {analytics.anomalies.length === 0 && analytics.forecasts.length === 0 && <Empty icon={<BarChart3 className="h-6 w-6" />} title="No model output" body="Scan a website a few times. With fewer than 30 samples the page shows a statistical check and model trained stays false." />}
+      {realAnomalies.length === 0 && realForecasts.length === 0 && <Empty icon={<BarChart3 className="h-6 w-6" />} title="No model output" body="Scan a website a few times. With fewer than 30 samples the page shows a statistical check and model trained stays false." />}
       {chart.length > 0 && (
         <article className="card"><h2 className="font-semibold">Recent anomaly scores</h2>
           <div className="mt-4 h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={chart}><CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} vertical={false} /><XAxis dataKey="label" {...chartAxis} /><YAxis width={48} {...chartAxis} /><Tooltip {...chartTip} /><Bar dataKey="score" name="Score" fill="#4F46E5" radius={[6, 6, 0, 0]} animationDuration={700} /></BarChart></ResponsiveContainer></div></article>
       )}
-      {analytics.anomalies.length > 0 && <section className="grid gap-3 md:grid-cols-2">{analytics.anomalies.map((i) => (
-        <article key={i.id} className="card"><div className="flex flex-wrap gap-2"><Badge tone="slate">{i.method}</Badge><Badge tone={i.model_trained ? "indigo" : "slate"}>{i.model_trained ? "model trained" : "no model yet"}</Badge>{i.is_anomaly ? <Badge tone="orange">Anomaly</Badge> : <Badge tone="green">Normal</Badge>}{i.is_simulated && <SyntheticBadge />}</div>
+      {realAnomalies.length > 0 && <section className="grid gap-3 md:grid-cols-2">{realAnomalies.map((i) => (
+        <article key={i.id} className="card"><div className="flex flex-wrap gap-2"><Badge tone="slate">{i.method}</Badge><Badge tone={i.model_trained ? "indigo" : "slate"}>{i.model_trained ? "model trained" : "no model yet"}</Badge>{i.is_anomaly ? <Badge tone="orange">Anomaly</Badge> : <Badge tone="green">Normal</Badge>}</div>
           <p className="mt-2 text-sm">Value {i.value ?? "—"} · baseline {i.baseline ?? "—"} · score {i.score ?? "—"}</p><p className="muted">{i.evidence?.note}</p></article>))}</section>}
       <section className="space-y-3"><h2 className="text-xl font-semibold">Forecasts</h2>
-        {analytics.forecasts.length === 0 ? <p className="muted">No forecast. A linear projection is stored only after 20 response-time samples.</p> : (() => {
+        {realForecasts.length === 0 ? <p className="muted">No forecast. A linear projection is stored only after 20 response-time samples.</p> : (() => {
           const latestByWebsite = new Map<string, Point>();
-          for (const forecast of analytics.forecasts) if (!latestByWebsite.has(forecast.website_id)) latestByWebsite.set(forecast.website_id, forecast);
+          for (const forecast of realForecasts) if (!latestByWebsite.has(forecast.website_id)) latestByWebsite.set(forecast.website_id, forecast);
           return Array.from(latestByWebsite.entries()).map(([websiteId, forecast]) => {
             const site = data.sites.find((item) => item.id === websiteId);
             const slope = forecast.score;

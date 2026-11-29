@@ -2,7 +2,7 @@
 
 import { AlertTriangle, ArrowRight, CheckCircle2, Info, Loader2, X, XCircle } from "lucide-react";
 import Link from "next/link";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 /* ---------- toasts ---------- */
 type ToastKind = "success" | "error" | "info";
@@ -136,6 +136,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 /* ---------- accessible dialog (native <dialog>: focus trap + Esc) ---------- */
 export function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -143,9 +144,9 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
     if (!open && el.open) el.close();
   }, [open]);
   return (
-    <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-labelledby="dlg-title" className="m-auto w-[calc(100vw-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-ink/50 backdrop:backdrop-blur-sm open:animate-pop dark:border-white/10 dark:bg-slate-900 dark:text-slate-100">
+    <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-labelledby={titleId} className="m-auto w-[calc(100vw-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-ink/50 backdrop:backdrop-blur-sm open:animate-pop dark:border-white/10 dark:bg-slate-900 dark:text-slate-100">
       <div className="p-6">
-        <h2 id="dlg-title" className="text-lg font-semibold">{title}</h2>
+        <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
         <div className="mt-2">{children}</div>
       </div>
     </dialog>
