@@ -20,6 +20,10 @@ services:
         sync: false
       - key: CELERY_RESULT_BACKEND
         sync: false
+      - key: SCHEDULED_EXECUTION_MODE
+        value: celery
+      - key: CLOUD_CRON_HMAC_SECRET
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
@@ -78,6 +82,10 @@ services:
         sync: false
       - key: CELERY_RESULT_BACKEND
         sync: false
+      - key: SCHEDULED_EXECUTION_MODE
+        value: celery
+      - key: CLOUD_CRON_HMAC_SECRET
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
@@ -127,4 +135,8 @@ services:
       - key: CELERY_BROKER_URL
         sync: false
       - key: CELERY_RESULT_BACKEND
+        sync: false
+      - key: SCHEDULED_EXECUTION_MODE
+        value: celery
+      - key: CLOUD_CRON_HMAC_SECRET
         sync: false

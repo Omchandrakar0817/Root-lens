@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.auth import router as auth_router
+from app.api.cloud import router as cloud_router
 from app.api.incidents import router as incidents_router
 from app.api.platform import router as platform_router
 from app.api.websites import router as websites_router
@@ -47,3 +48,4 @@ app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(websites_router, prefix=settings.api_v1_prefix)
 app.include_router(incidents_router, prefix=settings.api_v1_prefix)
 app.include_router(platform_router, prefix=settings.api_v1_prefix)
+app.include_router(cloud_router)

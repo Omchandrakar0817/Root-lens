@@ -2,19 +2,29 @@ import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
-from app.models import AgentMetric, Incident, IncidentEvent, MonitoringAgent, NotificationDelivery, ScanJob, User, Website
+from app.models import AgentMetric, Incident, IncidentEvent, MonitoringAgent, ScanJob, User, Website
 from app.services.scheduling import claim_due_schedules, execute_claimed
+from app.services.cloud_execution import cloud_lease_is_active
 from app.workers.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
 
 
+def _task_execution_allowed(db, cloud_run_token: str | None = None) -> bool:
+    settings = get_settings()
+    if settings.scheduled_execution_mode == "celery":
+        return cloud_run_token is None
+    return bool(cloud_run_token and cloud_lease_is_active(db, cloud_run_token))
+
+
 @celery_app.task(name="app.workers.tasks.dispatch_due_monitors")
 def dispatch_due_monitors() -> dict:
+    if get_settings().scheduled_execution_mode != "celery":
+        return {"claimed": 0, "disabled": True}
     db = SessionLocal()
     try:
         claimed = claim_due_schedules(db, worker_id=dispatch_due_monitors.request.id or "beat", limit=2)
@@ -28,6 +38,8 @@ def dispatch_due_monitors() -> dict:
 
 @celery_app.task(name="app.workers.tasks.run_scheduled_scan", bind=True, max_retries=0)
 def run_scheduled_scan(self, schedule_id: str, lease_token: str) -> str:
+    if get_settings().scheduled_execution_mode != "celery":
+        return "disabled"
     db = SessionLocal()
     try:
         return execute_claimed(db, uuid.UUID(schedule_id), lease_token)
@@ -38,6 +50,7 @@ def run_scheduled_scan(self, schedule_id: str, lease_token: str) -> str:
 @celery_app.task(name="app.workers.tasks.run_manual_scan")
 def run_manual_scan(website_id: str) -> str:
     from app.services.monitoring import run_scan
+    from app.services.manual_scans import queue_manual_scan
 
     db = SessionLocal()
     try:
@@ -48,6 +61,8 @@ def run_manual_scan(website_id: str) -> str:
         website = db.get(Website, parsed_id)
         if website is None or website.is_simulated:
             return "missing"
+        if get_settings().scheduled_execution_mode == "cloud":
+            return str(queue_manual_scan(db, website).id)
         job = run_scan(db, website, trigger="manual")
         return str(job.id)
     finally:
@@ -55,11 +70,23 @@ def run_manual_scan(website_id: str) -> str:
 
 
 @celery_app.task(name="app.workers.tasks.purge_old_agent_metrics")
-def purge_old_agent_metrics() -> dict:
-    cutoff = datetime.now(UTC) - timedelta(days=get_settings().agent_metric_retention_days)
+def purge_old_agent_metrics(cloud_run_token: str | None = None, limit: int | None = None) -> dict:
+    settings = get_settings()
     db = SessionLocal()
     try:
-        result = db.execute(delete(AgentMetric).where(AgentMetric.recorded_at < cutoff))
+        if not _task_execution_allowed(db, cloud_run_token):
+            return {"deleted": 0, "disabled": True}
+        cutoff = datetime.now(UTC) - timedelta(days=settings.agent_metric_retention_days)
+        statement = delete(AgentMetric).where(AgentMetric.recorded_at < cutoff)
+        if limit is not None:
+            eligible = (
+                select(AgentMetric.id)
+                .where(AgentMetric.recorded_at < cutoff)
+                .order_by(AgentMetric.recorded_at.asc())
+                .limit(limit)
+            )
+            statement = delete(AgentMetric).where(AgentMetric.id.in_(eligible))
+        result = db.execute(statement)
         db.commit()
         return {"deleted": result.rowcount or 0}
     finally:
@@ -67,64 +94,38 @@ def purge_old_agent_metrics() -> dict:
 
 
 @celery_app.task(name="app.workers.tasks.process_notification_queue", max_retries=0)
-def process_notification_queue() -> dict:
-    from app.services.notifications import prepare_legacy_notification, send_notification
+def process_notification_queue(cloud_run_token: str | None = None, limit: int = 50) -> dict:
+    from app.services.notification_queue import process_notification_queue as process
 
     settings = get_settings()
     db = SessionLocal()
-    processed = 0
-    delivered = 0
-    failed = 0
     try:
-        now = datetime.now(UTC)
-        rows = db.scalars(
-            select(NotificationDelivery)
-            .where(
-                NotificationDelivery.status.in_(["pending", "retry"]),
-                or_(NotificationDelivery.next_attempt_at.is_(None), NotificationDelivery.next_attempt_at <= now),
-                NotificationDelivery.attempt_count < settings.notification_max_attempts,
-            )
-            .order_by(NotificationDelivery.created_at.asc())
-            .limit(50)
-        ).all()
-        for row in rows:
-            user = db.get(User, row.user_id)
-            if user is None or not user.notify_email:
-                row.status = "cancelled"
-                continue
-            row.attempt_count += 1
-            row.last_attempt_at = now
-            processed += 1
-            try:
-                prepare_legacy_notification(db, row, user)
-                send_notification(user.email, row.subject, row.body, row.html_body)
-                row.status = "delivered"
-                row.delivered_at = datetime.now(UTC)
-                row.error = None
-                delivered += 1
-            except Exception as exc:
-                failed += 1
-                row.error = str(exc)[:2000]
-                if row.attempt_count >= settings.notification_max_attempts:
-                    row.status = "failed"
-                else:
-                    row.status = "retry"
-                    delay = 60 * (2 ** (row.attempt_count - 1))
-                    row.next_attempt_at = datetime.now(UTC) + timedelta(seconds=delay)
-        db.commit()
-        return {"processed": processed, "delivered": delivered, "failed": failed}
+        if not _task_execution_allowed(db, cloud_run_token):
+            return {"processed": 0, "delivered": 0, "failed": 0, "disabled": True}
+        return process(db, limit=limit, lease_seconds=settings.notification_lease_seconds)
     finally:
         db.close()
 
 
 @celery_app.task(name="app.workers.tasks.detect_agent_offline")
-def detect_agent_offline() -> dict:
+def detect_agent_offline(
+    cloud_run_token: str | None = None,
+    limit: int | None = None,
+    after_id: str | None = None,
+) -> dict:
     db = SessionLocal()
     opened = 0
     recovered = 0
     try:
+        if not _task_execution_allowed(db, cloud_run_token):
+            return {"opened": 0, "recovered": 0, "disabled": True}
         now = datetime.now(UTC)
-        agents = db.scalars(select(MonitoringAgent).where(MonitoringAgent.revoked_at.is_(None))).all()
+        statement = select(MonitoringAgent).where(MonitoringAgent.revoked_at.is_(None)).order_by(MonitoringAgent.id)
+        if after_id:
+            statement = statement.where(MonitoringAgent.id > uuid.UUID(after_id))
+        if limit is not None:
+            statement = statement.limit(limit)
+        agents = db.scalars(statement).all()
         for agent in agents:
             website = db.get(Website, agent.website_id) if agent.website_id else None
             if agent.website_id and (website is None or website.is_simulated):
@@ -317,15 +318,20 @@ def detect_agent_offline() -> dict:
                     recovered += 1
                 agent.offline_since = None
         db.commit()
-        return {"opened": opened, "recovered": recovered}
+        return {
+            "opened": opened,
+            "recovered": recovered,
+            "next_cursor": str(agents[-1].id) if limit is not None and len(agents) == limit else None,
+        }
     finally:
         db.close()
 
 
 def enqueue_scan(website_id: str) -> bool:
+    if get_settings().scheduled_execution_mode == "cloud":
+        return False
     try:
         import redis
-        from app.core.config import get_settings
 
         probe = redis.Redis.from_url(get_settings().redis_url, socket_connect_timeout=2)
         probe.ping()

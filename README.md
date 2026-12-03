@@ -261,6 +261,7 @@ Dashboard capabilities include:
 | Managed Redis             | Upstash                   |
 | Background processing     | Celery                    |
 | Task scheduling           | Celery Beat               |
+| Optional scheduled mode   | Cloudflare Cron + Render  |
 | Machine learning          | scikit-learn              |
 | Generative AI             | Google Gemini             |
 | Website performance       | Google PageSpeed Insights |
@@ -289,6 +290,8 @@ Dashboard capabilities include:
 **Celery Worker:** Executes monitoring, analysis and notification tasks asynchronously.
 
 **Celery Beat:** Schedules periodic monitoring and maintenance tasks.
+
+**Cloud scheduler (optional):** A Cloudflare Worker signs a five-minute request to the Render API. The API claims bounded PostgreSQL work directly without a persistent Celery process.
 
 **Monitoring Agent:** Collects authorized host-level resource measurements and submits telemetry to the backend.
 
@@ -612,7 +615,7 @@ Configure notification preferences in the account settings.
 
 When a qualifying incident or recovery event occurs, RootLens can queue an email containing relevant monitoring information.
 
-Email delivery requires a correctly configured provider and an active background worker.
+Email delivery requires a correctly configured provider and either an active Celery worker or the cloud scheduler.
 
 ---
 
@@ -745,11 +748,24 @@ Configure the deployed frontend origin in the backend CORS settings.
 
 ### Background Services
 
-Continuous scheduled monitoring requires an active Celery Worker and Celery Beat scheduler.
+By default, continuous scheduled monitoring requires an active Celery Worker and Celery Beat scheduler.
 
-A free backend web service alone does not provide continuous background processing.
+A free backend web service alone does not provide a scheduler; the optional Cloudflare mode below can invoke bounded scheduled work through the API.
 
 For demonstrations, background services may run locally while connected to the configured cloud database and Redis service. They will stop when the local machine is turned off.
+
+### Optional Cloudflare Scheduled Mode
+
+Celery remains the default. To run scheduled work without persistent Celery services:
+
+1. Apply the database migration with `python -m alembic upgrade head`.
+2. Set `SCHEDULED_EXECUTION_MODE=cloud` on the Render API and configure `CLOUD_CRON_HMAC_SECRET` with at least 32 random bytes. Keep the same mode on any remaining worker/beat services; suspend those services in cloud mode to save resources.
+3. Configure `ROOTLENS_CRON_URL` in the Cloudflare Worker as the public HTTPS Render URL ending in `/internal/cron`. Store the same HMAC key as the Worker secret `ROOTLENS_CRON_HMAC_SECRET`.
+4. From `cloudflare/`, deploy `wrangler.toml` and `worker.js` with Wrangler. The initial trigger runs every five minutes.
+
+The endpoint rejects unsigned, stale and replayed requests. PostgreSQL uses a transaction-scoped advisory lock held on a dedicated connection to prevent overlapping runs; a persisted lease supports recovery after a runner stops unexpectedly. Work is processed in bounded scan/notification batches, and queued manual scans retry without Redis. Manual scans return queued and are processed on a later trigger. Cloud mode does not run Celery Beat work; Celery remains available by restoring `SCHEDULED_EXECUTION_MODE=celery` and starting its worker and beat services.
+
+The Cloudflare Worker only relays a signed request; PostgreSQL and email credentials remain in Render. The Render endpoint must be reachable over HTTPS. Five-minute requests can keep a free Render web service awake and consume its monthly instance-hour allowance; verify current Render and Cloudflare quotas before enabling this mode. Work already in progress cannot be forcibly interrupted by the batch deadline, and email delivery remains at-least-once if a provider accepts a message but the database update fails.
 
 ### Production Email Configuration
 

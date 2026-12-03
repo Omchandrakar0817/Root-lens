@@ -52,16 +52,22 @@ def scans_in_last_hour(db: Session, user_id: uuid.UUID) -> int:
     return len(rows)
 
 
-def run_scan(db: Session, website: Website, trigger: str) -> ScanJob:
-    job = ScanJob(
-        website_id=website.id,
-        user_id=website.user_id,
-        trigger=trigger,
-        status="running",
-        is_simulated=False,
-        started_at=_now(),
-    )
-    db.add(job)
+def run_scan(db: Session, website: Website, trigger: str, job: ScanJob | None = None) -> ScanJob:
+    if job is None:
+        job = ScanJob(
+            website_id=website.id,
+            user_id=website.user_id,
+            trigger=trigger,
+            status="running",
+            is_simulated=False,
+            started_at=_now(),
+        )
+        db.add(job)
+    else:
+        job.status = "running"
+        job.started_at = _now()
+        job.finished_at = None
+        job.error_message = None
     db.flush()
     try:
         _apply_live(db, website, job)

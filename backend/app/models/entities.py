@@ -163,11 +163,16 @@ class ScanJob(UUIDMixin, Base):
     error_message: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_token: Mapped[str | None] = mapped_column(String(64))
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (
         Index("ix_scan_jobs_website_created", "website_id", "created_at"),
         Index("ix_scan_jobs_user_created", "user_id", "created_at"),
+        Index("ix_scan_jobs_manual_queue", "trigger", "status", "next_attempt_at", "locked_until", "created_at"),
     )
 
 
@@ -408,6 +413,8 @@ class NotificationDelivery(UUIDMixin, Base):
     html_body: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
     attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_token: Mapped[str | None] = mapped_column(String(64))
     last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -416,8 +423,27 @@ class NotificationDelivery(UUIDMixin, Base):
 
     __table_args__ = (
         UniqueConstraint("user_id", "event_key", name="uq_notification_user_event"),
-        Index("ix_notification_delivery_queue", "status", "next_attempt_at"),
+        Index("ix_notification_delivery_queue", "status", "next_attempt_at", "locked_until"),
     )
+
+
+class CloudExecutionLease(Base):
+    __tablename__ = "cloud_execution_leases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_token: Mapped[str | None] = mapped_column(String(64))
+    agent_cursor: Mapped[str | None] = mapped_column(String(36))
+    last_retention_cleanup_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CloudCronNonce(Base):
+    __tablename__ = "cloud_cron_nonces"
+
+    nonce: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (Index("ix_cloud_cron_nonces_created_at", "created_at"),)
 
 
 class SimulatorRun(UUIDMixin, Base):

@@ -14,7 +14,12 @@ from app.services.monitoring import run_scan
 logger = logging.getLogger(__name__)
 
 
-def claim_due_schedules(db: Session, worker_id: str, limit: int = 2) -> list[MonitoringSchedule]:
+def claim_due_schedules(
+    db: Session,
+    worker_id: str,
+    limit: int = 2,
+    lease_seconds: int = 120,
+) -> list[MonitoringSchedule]:
     now = datetime.now(UTC)
     rows = db.scalars(
         select(MonitoringSchedule)
@@ -32,7 +37,7 @@ def claim_due_schedules(db: Session, worker_id: str, limit: int = 2) -> list[Mon
     for row in rows:
         if not lease_is_free(row.locked_until, now):
             continue
-        row.locked_until = now + timedelta(seconds=120)
+        row.locked_until = now + timedelta(seconds=lease_seconds)
         row.locked_by = worker_id
         row.lease_token = uuid.uuid4().hex
         claimed.append(row)

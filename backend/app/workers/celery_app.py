@@ -44,6 +44,6 @@ celery_app.conf.update(
             "task": "app.workers.tasks.detect_agent_offline",
             "schedule": 60.0,
         },
-    },
+    } if settings.scheduled_execution_mode == "celery" else {},
     timezone="UTC",
 )

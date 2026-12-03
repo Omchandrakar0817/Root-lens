@@ -22,6 +22,7 @@ from app.models import (
     Website,
 )
 from app.schemas.common import MonitoringUpdate, WebsiteCreate, WebsiteOut, WebsiteUpdate
+from app.services.manual_scans import queue_manual_scan
 from app.services.monitoring import run_scan, scans_in_last_hour
 from app.services.safe_http import UnsafeURLError, validate_submission
 from app.workers.tasks import enqueue_scan
@@ -132,6 +133,9 @@ def manual_scan(website_id: uuid.UUID, user: User = Depends(get_current_user), d
     website = owned_website(website_id, user, db)
     if scans_in_last_hour(db, user.id) >= settings.max_scans_per_hour:
         raise HTTPException(status_code=429, detail="Hourly scan limit reached")
+    if settings.scheduled_execution_mode == "cloud":
+        job = queue_manual_scan(db, website)
+        return {"detail": "Scan queued", "execution": "queued", "scan_id": str(job.id)}
     queued = enqueue_scan(str(website.id))
     if queued:
         return {"detail": "Scan queued", "execution": "queued"}

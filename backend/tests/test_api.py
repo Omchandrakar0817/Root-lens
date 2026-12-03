@@ -6,6 +6,8 @@ the SQLAlchemy engine (created at module level in database.py) uses SQLite.
 from __future__ import annotations
 
 import os
+import hashlib
+import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -133,6 +135,18 @@ def _register(client: TestClient, payload: dict | None = None) -> dict:
 
 def _auth(session: dict) -> dict:
     return {"Authorization": f"Bearer {session['access_token']}"}
+
+
+def _cloud_headers(secret: str, *, timestamp: int | None = None, nonce: str | None = None) -> dict[str, str]:
+    request_timestamp = str(timestamp or int(datetime.now(UTC).timestamp()))
+    request_nonce = nonce or uuid.uuid4().hex
+    message = f"{request_timestamp}\n{request_nonce}\nPOST\n/internal/cron".encode()
+    signature = hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
+    return {
+        "X-RootLens-Timestamp": request_timestamp,
+        "X-RootLens-Nonce": request_nonce,
+        "X-RootLens-Signature": signature,
+    }
 
 
 def _seed_incident(website: Website, is_simulated: bool = False) -> Incident:
@@ -1568,5 +1582,225 @@ def test_saved_ml_anomalies_enqueue_cooldown_deduplicated_notifications(client, 
         assert all("Telemetry node A" in row.subject for row in agent_notifications)
         assert all("not a confirmed incident or root cause" in row.body for row in deliveries)
         assert all(row.html_body for row in deliveries)
+    finally:
+        db.close()
+
+
+def test_cloud_cron_authentication_timestamp_and_replay_protection(client, monkeypatch):
+    settings = get_settings()
+    secret = "test-cloud-cron-secret-" + ("x" * 24)
+    monkeypatch.setattr(settings, "scheduled_execution_mode", "cloud")
+    monkeypatch.setattr(settings, "cloud_cron_hmac_secret", secret)
+    calls = []
+
+    import app.api.cloud as cloud_api
+
+    monkeypatch.setattr(cloud_api, "run_cloud_execution", lambda _db, token: calls.append(token) or {"ran": True})
+    headers = _cloud_headers(secret)
+
+    response = client.post("/internal/cron", headers=headers)
+    assert response.status_code == 200
+    assert response.json()["ran"] is True
+    assert len(calls) == 1
+    assert client.post("/internal/cron", headers=headers).status_code == 409
+
+    expired = _cloud_headers(secret, timestamp=int(datetime.now(UTC).timestamp()) - 301)
+    assert client.post("/internal/cron", headers=expired).status_code == 401
+    tampered = _cloud_headers(secret)
+    tampered["X-RootLens-Signature"] = "0" * 64
+    assert client.post("/internal/cron", headers=tampered).status_code == 401
+    assert len(calls) == 1
+
+
+def test_cloud_execution_lease_rejects_overlap_and_recovers_expiry(client):
+    from app.services.cloud_execution import acquire_cloud_lease, release_cloud_lease
+
+    now = datetime.now(UTC)
+    db = SessionLocal()
+    try:
+        first = acquire_cloud_lease(db, now=now)
+        assert first
+        assert acquire_cloud_lease(db, now=now) is None
+        assert acquire_cloud_lease(db, now=now + timedelta(seconds=901))
+        release_cloud_lease(db, first)
+    finally:
+        db.close()
+
+
+def test_postgres_advisory_lock_holds_transaction_until_release(monkeypatch):
+    from types import SimpleNamespace
+
+    import app.services.cloud_execution as cloud_execution
+
+    class FakeConnection:
+        def __init__(self, acquired):
+            self.acquired = acquired
+            self.rolled_back = False
+            self.closed = False
+
+        def scalar(self, statement, params):
+            assert "pg_try_advisory_xact_lock" in str(statement)
+            assert params["lock_key"]
+            return self.acquired
+
+        def rollback(self):
+            self.rolled_back = True
+
+        def close(self):
+            self.closed = True
+
+    class FakeEngine:
+        dialect = SimpleNamespace(name="postgresql")
+
+        def __init__(self, connection):
+            self.connection = connection
+
+        def connect(self):
+            return self.connection
+
+    acquired_connection = FakeConnection(True)
+    monkeypatch.setattr(cloud_execution, "engine", FakeEngine(acquired_connection))
+    connection, acquired = cloud_execution.try_acquire_cloud_advisory_lock()
+    assert acquired and connection is acquired_connection
+    assert not acquired_connection.rolled_back and not acquired_connection.closed
+
+    cloud_execution.release_cloud_advisory_lock(connection)
+    assert acquired_connection.rolled_back and acquired_connection.closed
+
+    busy_connection = FakeConnection(False)
+    monkeypatch.setattr(cloud_execution, "engine", FakeEngine(busy_connection))
+    connection, acquired = cloud_execution.try_acquire_cloud_advisory_lock()
+    assert not acquired and connection is None
+    assert busy_connection.rolled_back and busy_connection.closed
+
+
+def test_cloud_manual_scan_is_durable_and_retries_after_failure(client, monkeypatch):
+    session = _register(client)
+    monkeypatch.setattr(get_settings(), "scheduled_execution_mode", "cloud")
+    monkeypatch.setattr("app.api.websites.enqueue_scan", lambda _website_id: pytest.fail("Cloud mode must not enqueue Celery"))
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == session["user"]["email"]).one()
+        website = Website(
+            user_id=user.id,
+            name="Cloud scan site",
+            url="https://cloud-scan.example.test",
+            hostname="cloud-scan.example.test",
+        )
+        db.add(website)
+        db.commit()
+        website_id = website.id
+    finally:
+        db.close()
+
+    response = client.post(f"/api/v1/websites/{website_id}/scans", headers=_auth(session))
+    assert response.status_code == 200
+    assert response.json()["execution"] == "queued"
+    scan_id = uuid.UUID(response.json()["scan_id"])
+    duplicate = client.post(f"/api/v1/websites/{website_id}/scans", headers=_auth(session))
+    assert duplicate.status_code == 200
+    assert duplicate.json()["scan_id"] == str(scan_id)
+
+    from app.services import manual_scans
+
+    attempts = []
+
+    def fail_then_succeed(db, _website, trigger, *, job=None):
+        assert trigger == "manual"
+        attempts.append(job.id)
+        if len(attempts) == 1:
+            raise RuntimeError("temporary scan failure")
+        job.status = "succeeded"
+        job.finished_at = datetime.now(UTC)
+        db.commit()
+        return job
+
+    monkeypatch.setattr(manual_scans, "run_scan", fail_then_succeed)
+    db = SessionLocal()
+    try:
+        failed = manual_scans.process_manual_scans(db, limit=1, lease_seconds=120, max_attempts=3)
+        assert failed["retried"] == 1
+        job = db.get(ScanJob, scan_id)
+        assert job is not None and job.status == "queued" and job.attempt_count == 1
+        job.next_attempt_at = datetime.now(UTC) - timedelta(seconds=1)
+        db.commit()
+
+        recovered = manual_scans.process_manual_scans(db, limit=1, lease_seconds=120, max_attempts=3)
+        assert recovered["succeeded"] == 1
+        job = db.get(ScanJob, scan_id)
+        assert job is not None and job.status == "succeeded" and job.attempt_count == 2
+        assert job.lease_token is None
+    finally:
+        db.close()
+
+
+def test_notification_claim_is_deduplicated_and_retryable(client, monkeypatch):
+    session = _register(client)
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.email == session["user"]["email"]).one()
+        from app.services.notifications import queue_notification
+
+        params = {
+            "user": user,
+            "event_key": "cloud-cron-notification:one",
+            "event_type": "anomaly",
+            "subject": "Test notification",
+            "body": "Test body",
+            "category_override": "anomaly",
+        }
+        delivery = queue_notification(db, **params)
+        assert delivery is not None
+        assert queue_notification(db, **params) is None
+        delivery_id = delivery.id
+        db.commit()
+    finally:
+        db.close()
+
+    from app.services import notification_queue
+
+    sends = []
+
+    def fail_once(*_args):
+        sends.append(1)
+        if len(sends) == 1:
+            raise RuntimeError("temporary email failure")
+
+    monkeypatch.setattr(notification_queue, "send_notification", fail_once)
+    db = SessionLocal()
+    try:
+        row = db.get(NotificationDelivery, delivery_id)
+        assert row is not None
+        row.status = "sending"
+        row.locked_until = datetime.now(UTC) + timedelta(seconds=120)
+        row.lease_token = "already-claimed"
+        db.commit()
+        skipped = notification_queue.process_notification_queue(db, limit=5, lease_seconds=120)
+        assert skipped["processed"] == 0
+        assert sends == []
+
+        row = db.get(NotificationDelivery, delivery_id)
+        assert row is not None
+        row.status = "pending"
+        row.locked_until = None
+        row.lease_token = None
+        row.attempt_count = 0
+        db.commit()
+        failed = notification_queue.process_notification_queue(db, limit=5, lease_seconds=120)
+        assert failed == {"processed": 1, "delivered": 0, "failed": 1}
+        row = db.get(NotificationDelivery, delivery_id)
+        assert row is not None and row.status == "retry" and row.lease_token is None
+        row.next_attempt_at = datetime.now(UTC) - timedelta(seconds=1)
+        db.commit()
+
+        recovered = notification_queue.process_notification_queue(db, limit=5, lease_seconds=120)
+        assert recovered == {"processed": 1, "delivered": 1, "failed": 0}
+        row = db.get(NotificationDelivery, delivery_id)
+        assert row is not None and row.status == "delivered" and row.attempt_count == 2
+        assert row.lease_token is None
+
+        duplicate = notification_queue.process_notification_queue(db, limit=5, lease_seconds=120)
+        assert duplicate["processed"] == 0
+        assert len(sends) == 2
     finally:
         db.close()

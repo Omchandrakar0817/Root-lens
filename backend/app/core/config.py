@@ -1,6 +1,7 @@
 from functools import lru_cache
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +24,19 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/0"
     celery_result_backend: str = "redis://localhost:6379/1"
+    scheduled_execution_mode: Literal["celery", "cloud"] = "celery"
+    cloud_cron_hmac_secret: str = ""
+    cloud_cron_timestamp_tolerance_seconds: int = Field(default=300, ge=30, le=900)
+    cloud_execution_max_seconds: int = Field(default=180, ge=15, le=600)
+    cloud_execution_lease_seconds: int = Field(default=900, ge=60, le=1800)
+    cloud_schedule_batch_size: int = Field(default=2, ge=1, le=20)
+    cloud_manual_scan_batch_size: int = Field(default=2, ge=1, le=20)
+    cloud_notification_batch_size: int = Field(default=5, ge=1, le=50)
+    notification_lease_seconds: int = Field(default=180, ge=60, le=900)
+    cloud_agent_batch_size: int = Field(default=25, ge=1, le=250)
+    cloud_retention_batch_size: int = Field(default=250, ge=1, le=2500)
+    cloud_manual_scan_max_attempts: int = Field(default=4, ge=1, le=10)
+    cloud_nonce_retention_hours: int = Field(default=24, ge=1, le=168)
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
@@ -56,6 +70,15 @@ class Settings(BaseSettings):
     notification_cooldown_minutes: int = 30
     incident_cooldown_minutes: int = 30
     notification_max_attempts: int = 4
+
+    @model_validator(mode="after")
+    def validate_cloud_execution(self) -> "Settings":
+        if self.scheduled_execution_mode == "cloud":
+            if len(self.cloud_cron_hmac_secret.encode("utf-8")) < 32:
+                raise ValueError("CLOUD_CRON_HMAC_SECRET must contain at least 32 bytes in cloud mode")
+            if self.cloud_execution_lease_seconds <= self.cloud_execution_max_seconds:
+                raise ValueError("CLOUD_EXECUTION_LEASE_SECONDS must exceed CLOUD_EXECUTION_MAX_SECONDS")
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:
