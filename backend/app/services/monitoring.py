@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -22,9 +22,10 @@ from app.models import (
     SecurityResult,
     SeoResult,
     Website,
+    User,
 )
 from app.services.ai.gemini import explain
-from app.services.detection.anomaly import evaluate_series, forecast_trend
+from app.services.detection.anomaly import AnomalyResult, evaluate_series, forecast_trend
 from app.services.detection.rules import MeasurementView, classify
 from app.services.rca.engine import analyze as analyze_rca
 from app.services.safe_http import safe_fetch
@@ -51,22 +52,19 @@ def scans_in_last_hour(db: Session, user_id: uuid.UUID) -> int:
     return len(rows)
 
 
-def run_scan(db: Session, website: Website, trigger: str, simulated: bool = False, synthetic: dict | None = None) -> ScanJob:
+def run_scan(db: Session, website: Website, trigger: str) -> ScanJob:
     job = ScanJob(
         website_id=website.id,
         user_id=website.user_id,
         trigger=trigger,
         status="running",
-        is_simulated=simulated,
+        is_simulated=False,
         started_at=_now(),
     )
     db.add(job)
     db.flush()
     try:
-        if synthetic:
-            _apply_synthetic(db, website, job, synthetic)
-        else:
-            _apply_live(db, website, job)
+        _apply_live(db, website, job)
         job.status = "succeeded"
         job.finished_at = _now()
     except Exception as exc:  # noqa: BLE001
@@ -193,7 +191,11 @@ def _apply_live(db: Session, website: Website, job: ScanJob) -> None:
     if config is None or config.pagespeed_enabled:
         recent = db.scalars(
             select(PerformanceResult)
-            .where(PerformanceResult.website_id == website.id, PerformanceResult.available.is_(True))
+            .where(
+                PerformanceResult.website_id == website.id,
+                PerformanceResult.available.is_(True),
+                PerformanceResult.is_simulated.is_(False),
+            )
             .order_by(PerformanceResult.fetched_at.desc())
             .limit(1)
         ).first()
@@ -236,6 +238,7 @@ def _apply_live(db: Session, website: Website, job: ScanJob) -> None:
                 PerformanceResult.strategy == "mobile",
                 PerformanceResult.id != performance.id,
                 PerformanceResult.performance_score.is_not(None),
+                PerformanceResult.is_simulated.is_(False),
             )
             .order_by(PerformanceResult.fetched_at.desc())
             .limit(1)
@@ -250,10 +253,10 @@ def _apply_live(db: Session, website: Website, job: ScanJob) -> None:
         performance.performance_score if performance else None,
         previous_score,
     )
-    _store_anomalies(db, website, job, simulated=False)
+    _store_anomalies(db, website, job)
     agent = _latest_agent_metric(db, website)
     for detection in detections:
-        _upsert_incident(db, website, job, detection, security, performance, agent, simulated=False)
+        _upsert_incident(db, website, job, detection, security, performance, agent)
     if view.is_up and not any(item.category == "availability" for item in detections):
         _resolve_recovered(db, website, "availability")
     website.latest_status = "down" if confirmed and not view.is_up else ("degraded" if detections else ("healthy" if view.is_up else "unknown"))
@@ -262,77 +265,105 @@ def _apply_live(db: Session, website: Website, job: ScanJob) -> None:
     website.latest_checked_at = _now()
 
 
-def _apply_synthetic(db: Session, website: Website, job: ScanJob, synthetic: dict) -> None:
-    measurement = AvailabilityMeasurement(
-        scan_job_id=job.id,
-        website_id=website.id,
-        checked_at=_now(),
-        is_up=synthetic.get("is_up", True),
-        confirmed_failure=True,
-        http_status=synthetic.get("http_status"),
-        response_time_ms=synthetic.get("response_time_ms"),
-        error_type=synthetic.get("error_type"),
-        error_message=synthetic.get("error_message"),
-        final_url=website.url,
-        redirect_count=0,
-        dns_ok=synthetic.get("dns_ok", True),
-        tls_valid=synthetic.get("tls_valid", True),
-        is_simulated=True,
-    )
-    db.add(measurement)
-    view = MeasurementView(
-        is_up=measurement.is_up,
-        http_status=measurement.http_status,
-        response_time_ms=measurement.response_time_ms,
-        error_type=measurement.error_type,
-        error_message=measurement.error_message,
-        dns_ok=measurement.dns_ok,
-        tls_valid=measurement.tls_valid,
-        confirmed_failure=True,
-    )
-    agent = synthetic.get("agent")
-    detections = classify(view, view, synthetic.get("baseline_ms"), synthetic.get("security_findings") or [], None, None)
-    if synthetic.get("category") == "resource":
-        from app.services.detection.rules import Detection
+def _store_anomalies(db: Session, website: Website, job: ScanJob) -> None:
+    def queue_anomaly(result: AnomalyResult, sample_count: int, agent_id: uuid.UUID | None = None) -> None:
+        if not result.is_anomaly:
+            return
+        user = db.get(User, website.user_id)
+        if user is None:
+            return
+        from app.services.notifications import queue_notification
 
-        detections.append(
-            Detection(
-                category="resource",
-                severity="high",
-                title=synthetic.get("title", "Synthetic resource exhaustion"),
-                symptoms=synthetic.get("symptoms") or ["Synthetic agent metrics crossed a resource threshold."],
-                evidence=agent or {},
-                fingerprint="resource-sim",
-            )
+        detected_at = _now()
+        cooldown = max(1, get_settings().notification_cooldown_minutes)
+        cooldown_bucket = int(detected_at.timestamp() // (cooldown * 60))
+        queue_notification(
+            db,
+            user=user,
+            event_key=f"anomaly:{website.id}:{result.metric}:{cooldown_bucket}",
+            event_type="anomaly",
+            subject=f"RootLens: unusual {result.metric} signal",
+            body=f"A stored statistical signal flagged {result.metric} for {website.name}. This is not a confirmed root cause.",
+            agent_id=agent_id,
+            website_id=website.id,
+            occurred_at=detected_at,
+            status_override="Statistical signal only; not an incident",
+            category_override="anomaly",
+            extra_evidence={
+                "metric": result.metric,
+                "record_type": result.record_type,
+                "method": result.method,
+                "model_trained": result.model_trained,
+                "score": result.score,
+                "value": result.value,
+                "baseline": result.baseline,
+                "sample_count": sample_count,
+                "statistical_evidence": result.evidence,
+            },
         )
-    for detection in detections:
-        _upsert_incident(db, website, job, detection, None, None, agent, simulated=True)
-    values = synthetic.get("series") or []
-    if values:
-        result, _blob = evaluate_series(values, synthetic.get("metric", "response_time_ms"), None)
-        result.evidence["synthetic"] = True
-        db.add(
-            Anomaly(
+
+    for metric_name in ("cpu_percent", "memory_percent", "disk_percent"):
+        agent_ids = db.scalars(
+            select(MonitoringAgent.id).where(
+                MonitoringAgent.revoked_at.is_(None),
+                MonitoringAgent.user_id == website.user_id,
+                MonitoringAgent.website_id == website.id,
+            )
+        ).all()
+        if not agent_ids:
+            continue
+        rows = db.scalars(
+            select(AgentMetric)
+            .where(AgentMetric.agent_id.in_(agent_ids), getattr(AgentMetric, metric_name).is_not(None))
+            .order_by(AgentMetric.recorded_at.asc())
+            .limit(500)
+        ).all()
+        values = [float(getattr(row, metric_name)) for row in rows]
+        if len(values) < 2:
+            continue
+        existing = db.scalars(select(MlModel).where(MlModel.website_id == website.id, MlModel.metric == metric_name)).first()
+        result, new_blob = evaluate_series(values, metric_name, existing.model_blob if existing else None)
+        if new_blob is not None:
+            if existing:
+                existing.model_blob = new_blob
+                existing.sample_count = len(values)
+                existing.trained_at = _now()
+            else:
+                db.add(MlModel(website_id=website.id, metric=metric_name, sample_count=len(values), model_blob=new_blob, trained_at=_now()))
+        detected_at = _now()
+        db.add(Anomaly(
+            website_id=website.id,
+            scan_job_id=job.id,
+            metric=result.metric,
+            record_type=result.record_type,
+            method=result.method,
+            model_trained=result.model_trained,
+            score=result.score,
+            is_anomaly=result.is_anomaly,
+            value=result.value,
+            baseline=result.baseline,
+            evidence=result.evidence,
+            is_simulated=False,
+            detected_at=detected_at,
+        ))
+        queue_anomaly(result, len(values), agent_ids[0] if len(agent_ids) == 1 else None)
+        forecast = forecast_trend(values, metric_name)
+        if forecast:
+            db.add(Anomaly(
                 website_id=website.id,
                 scan_job_id=job.id,
-                metric=result.metric,
-                record_type=result.record_type,
-                method=result.method,
-                model_trained=result.model_trained,
-                score=result.score,
-                is_anomaly=result.is_anomaly,
-                value=result.value,
-                baseline=result.baseline,
-                evidence=result.evidence,
-                is_simulated=True,
+                metric=forecast.metric,
+                record_type=forecast.record_type,
+                method=forecast.method,
+                model_trained=False,
+                score=forecast.score,
+                is_anomaly=False,
+                value=forecast.value,
+                baseline=forecast.baseline,
+                evidence=forecast.evidence,
+                is_simulated=False,
                 detected_at=_now(),
-            )
-        )
-    website.latest_status = "simulated"
-    website.latest_checked_at = _now()
-
-
-def _store_anomalies(db: Session, website: Website, job: ScanJob, simulated: bool) -> None:
+            ))
     rows = db.scalars(
         select(AvailabilityMeasurement)
         .where(AvailabilityMeasurement.website_id == website.id, AvailabilityMeasurement.is_simulated.is_(False))
@@ -351,6 +382,7 @@ def _store_anomalies(db: Session, website: Website, job: ScanJob, simulated: boo
             existing.trained_at = _now()
         else:
             db.add(MlModel(website_id=website.id, metric="response_time_ms", sample_count=len(values), model_blob=new_blob, trained_at=_now()))
+    detected_at = _now()
     db.add(
         Anomaly(
             website_id=website.id,
@@ -364,10 +396,11 @@ def _store_anomalies(db: Session, website: Website, job: ScanJob, simulated: boo
             value=result.value,
             baseline=result.baseline,
             evidence=result.evidence,
-            is_simulated=simulated,
-            detected_at=_now(),
+            is_simulated=False,
+            detected_at=detected_at,
         )
     )
+    queue_anomaly(result, len(values))
     forecast = forecast_trend(values, "response_time_ms")
     if forecast:
         db.add(
@@ -383,46 +416,61 @@ def _store_anomalies(db: Session, website: Website, job: ScanJob, simulated: boo
                 value=forecast.value,
                 baseline=forecast.baseline,
                 evidence=forecast.evidence,
-                is_simulated=simulated,
+                is_simulated=False,
                 detected_at=_now(),
             )
         )
 
 
 def _latest_agent_metric(db: Session, website: Website) -> dict | None:
-    agent = db.scalars(
-        select(MonitoringAgent).where(
-            MonitoringAgent.user_id == website.user_id,
+    metric = db.scalars(
+        select(AgentMetric)
+        .join(MonitoringAgent, MonitoringAgent.id == AgentMetric.agent_id)
+        .where(
             MonitoringAgent.revoked_at.is_(None),
-            (MonitoringAgent.website_id == website.id) | (MonitoringAgent.website_id.is_(None)),
+            or_(
+                MonitoringAgent.website_id == website.id,
+                and_(MonitoringAgent.website_id.is_(None), MonitoringAgent.user_id == website.user_id),
+            ),
         )
+        .order_by(AgentMetric.recorded_at.desc())
+        .limit(1)
     ).first()
-    if agent is None:
-        return None
-    metric = db.scalars(select(AgentMetric).where(AgentMetric.agent_id == agent.id).order_by(AgentMetric.recorded_at.desc())).first()
     if metric is None:
         return None
     return {"cpu_percent": metric.cpu_percent, "memory_percent": metric.memory_percent, "disk_percent": metric.disk_percent}
 
 
-def _upsert_incident(db: Session, website: Website, job: ScanJob, detection, security, performance, agent, simulated: bool) -> Incident:
+def _upsert_incident(db: Session, website: Website, job: ScanJob, detection, security, performance, agent) -> Incident:
     existing = db.scalars(
         select(Incident).where(
             Incident.website_id == website.id,
             Incident.fingerprint == detection.fingerprint,
             Incident.status.in_(["open", "acknowledged"]),
-            Incident.is_simulated.is_(simulated),
+            Incident.is_simulated.is_(False),
         )
     ).first()
     if existing:
         db.add(IncidentEvent(incident_id=existing.id, event_type="correlated", message="A related signal was correlated into the open incident.", actor="detector"))
         existing.evidence = {**existing.evidence, "latest": detection.evidence}
         return existing
+    cooldown_cutoff = _now() - timedelta(minutes=get_settings().incident_cooldown_minutes)
+    recent = db.scalars(
+        select(Incident).where(
+            Incident.website_id == website.id,
+            Incident.fingerprint == detection.fingerprint,
+            Incident.status == "resolved",
+            Incident.resolved_at >= cooldown_cutoff,
+            Incident.is_simulated.is_(False),
+        )
+    ).first()
+    if recent:
+        return recent
     incident = Incident(
         website_id=website.id,
         user_id=website.user_id,
         public_id=_public_id(),
-        title=("[Synthetic] " if simulated else "") + detection.title,
+        title=detection.title,
         category=detection.category,
         severity=detection.severity,
         status="open",
@@ -430,7 +478,7 @@ def _upsert_incident(db: Session, website: Website, job: ScanJob, detection, sec
         detected_at=_now(),
         symptoms=detection.symptoms,
         evidence=detection.evidence,
-        is_simulated=simulated,
+        is_simulated=False,
         scan_job_id=job.id,
     )
     db.add(incident)
@@ -463,7 +511,7 @@ def _upsert_incident(db: Session, website: Website, job: ScanJob, detection, sec
             preventive_measures=rca["preventive_measures"],
         )
     )
-    insight = explain({**rca, "category": incident.category, "title": incident.title, "simulated": simulated})
+    insight = explain({**rca, "category": incident.category, "title": incident.title})
     db.add(
         AiRecommendation(
             website_id=website.id,
@@ -472,9 +520,23 @@ def _upsert_incident(db: Session, website: Website, job: ScanJob, detection, sec
             source=insight.source,
             kind="incident",
             content=insight.model_dump(),
-            is_simulated=simulated,
+            is_simulated=False,
         )
     )
+    user = db.get(User, website.user_id)
+    if user:
+        from app.services.notifications import queue_notification
+        event_type = "downtime" if detection.category in {"availability", "dns", "tls"} else ("critical" if detection.severity == "critical" else "incident")
+        queue_notification(
+            db,
+            user=user,
+            event_key=f"incident:{incident.id}:opened",
+            event_type=event_type,
+            subject=f"RootLens: {detection.severity} incident - {incident.title}",
+            body=f"Incident {incident.public_id}: {incident.title}\nSeverity: {detection.severity}\nSymptoms: {'; '.join(detection.symptoms)}",
+            incident_id=incident.id,
+            website_id=website.id,
+        )
     return incident
 
 
@@ -491,3 +553,16 @@ def _resolve_recovered(db: Session, website: Website, category: str) -> None:
         incident.status = "resolved"
         incident.resolved_at = _now()
         db.add(IncidentEvent(incident_id=incident.id, event_type="resolved", message="A later check no longer confirmed this failure.", actor="detector"))
+        user = db.get(User, website.user_id)
+        if user:
+            from app.services.notifications import queue_notification
+            queue_notification(
+                db,
+                user=user,
+                event_key=f"incident:{incident.id}:recovered",
+                event_type="recovery",
+                subject=f"RootLens: incident recovered - {incident.title}",
+                body=f"Incident {incident.public_id} has recovered. A later real check no longer confirmed the {category} failure.",
+                incident_id=incident.id,
+                website_id=website.id,
+            )

@@ -17,7 +17,7 @@ export const features: Feature[] = [
   { icon: LockKeyhole, title: "Security header analysis", short: "Non-intrusive review of response headers and configuration.", detail: "The analysis reads the headers a site already returns and lists findings with a severity. It does not probe or attack the target.", needs: "Nothing extra. Runs with every scan.", where: "/websites" },
   { icon: SearchCheck, title: "SEO and accessibility insights", short: "Title, metadata and accessibility findings from each scan.", detail: "Findings from the page content and from PageSpeed (when configured) are listed with severity so you can fix the most important items first.", needs: "Page content from a scan. PageSpeed scores need the API key.", where: "/websites" },
   { icon: BarChart3, title: "Analytics dashboard", short: "Charts built only from measurements stored in the database.", detail: "Response-time trends, anomaly scores and linear forecasts are drawn from stored data. When there is no data yet, the dashboard says so instead of filling in numbers.", needs: "Stored scans. Forecasts need 20 response-time samples.", where: "/analytics" },
-  { icon: FileClock, title: "Incident history and reports", short: "Acknowledge, resolve and reopen incidents; export reports.", detail: "Incidents keep a timeline of events. Reports summarize websites and incidents already in the database and can be downloaded as JSON.", needs: "Nothing extra.", where: "/reports" },
+  { icon: FileClock, title: "Incident history and reports", short: "Acknowledge, resolve and reopen incidents; export reports.", detail: "Reports preview saved monitoring evidence and export as a branded PDF, technical JSON, or tabular CSV without triggering new scans or AI analysis.", needs: "Nothing extra.", where: "/reports" },
 ];
 
 export const steps = [
@@ -28,7 +28,7 @@ export const steps = [
   { title: "Detect anomalies", body: "Rules apply while history is short. With enough samples an Isolation Forest model learns what is normal for that site.", stores: "Anomaly records with the method used and whether a model was trained." },
   { title: "Analyze incidents", body: "A confirmed problem opens an incident with symptoms, evidence, a timeline and ranked root-cause hypotheses.", stores: "The incident, its timeline, RCA hypotheses and an AI or rule-based note." },
   { title: "Recover and notify", body: "Acknowledge, resolve or reopen an incident. Brevo can send notification emails when it is configured.", stores: "Updated incident state and notification delivery results." },
-  { title: "View results", body: "Read explanations, follow verification steps, forecast only from sufficient history and export a report.", stores: "Saved reports and downloadable JSON." },
+  { title: "View results", body: "Read explanations, follow verification steps, forecast only from sufficient history and export a report.", stores: "Saved reports with PDF, JSON and CSV downloads." },
 ];
 
 export const benefits = [

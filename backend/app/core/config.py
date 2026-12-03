@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,6 +11,7 @@ class Settings(BaseSettings):
     app_name: str = "Incident RCA"
     api_v1_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    public_app_url: str = ""
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/incident_rca"
 
@@ -31,6 +33,7 @@ class Settings(BaseSettings):
     scan_timeout_seconds: int = 15
     max_response_bytes: int = 1_000_000
     max_scans_per_hour: int = 12
+    agent_metric_retention_days: int = Field(default=30, ge=1, le=3650)
     anomaly_min_samples: int = 30
     max_redirects: int = 3
     scan_lease_seconds: int = 120
@@ -38,6 +41,21 @@ class Settings(BaseSettings):
 
     admin_email: str = ""
     admin_password: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_use_tls: bool = True
+    email_provider: str = "smtp"
+    brevo_api_key: str = ""
+    brevo_sender_email: str = ""
+    brevo_sender_name: str = "RootLens"
+    notification_reply_to: str = ""
+    support_email: str = ""
+    notification_cooldown_minutes: int = 30
+    incident_cooldown_minutes: int = 30
+    notification_max_attempts: int = 4
 
     @property
     def cors_origin_list(self) -> list[str]:

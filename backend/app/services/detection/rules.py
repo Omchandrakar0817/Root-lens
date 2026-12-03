@@ -58,7 +58,11 @@ def classify(current: MeasurementView, previous: MeasurementView | None, baselin
                 severity="critical",
                 title="DNS resolution is failing",
                 symptoms=["The hostname did not resolve on consecutive checks."],
-                evidence={"error": current.error_message, "confirmed": True},
+                evidence={
+                    "error": current.error_message,
+                    "confirmed": True,
+                    "confirmation_rule": "DNS failure observed on consecutive checks",
+                },
                 fingerprint="dns",
             )
         )
@@ -69,7 +73,12 @@ def classify(current: MeasurementView, previous: MeasurementView | None, baselin
                 severity="critical",
                 title="Website availability failure confirmed",
                 symptoms=[current.error_message or "Consecutive connection failures."],
-                evidence={"error_type": current.error_type, "status": current.http_status, "confirmed": True},
+                evidence={
+                    "error_type": current.error_type,
+                    "status": current.http_status,
+                    "confirmed": True,
+                    "confirmation_rule": "Failure observed on consecutive checks",
+                },
                 fingerprint="availability",
             )
         )
@@ -84,20 +93,20 @@ def classify(current: MeasurementView, previous: MeasurementView | None, baselin
                 fingerprint=f"http-{current.http_status // 100}xx",
             )
         )
-    if (
-        current.response_time_ms
-        and baseline_ms
-        and baseline_ms > 0
-        and current.response_time_ms > max(2000, baseline_ms * 3)
-        and current.is_up
-    ):
+    latency_threshold = max(2000, baseline_ms * 3) if baseline_ms and baseline_ms > 0 else None
+    if current.response_time_ms and latency_threshold and current.response_time_ms > latency_threshold and current.is_up:
         found.append(
             Detection(
                 category="latency",
                 severity="high",
                 title="Response time is severely degraded",
                 symptoms=[f"Latest response time is {current.response_time_ms:.0f} ms against a baseline of {baseline_ms:.0f} ms."],
-                evidence={"response_time_ms": current.response_time_ms, "baseline_ms": baseline_ms},
+                evidence={
+                    "response_time_ms": current.response_time_ms,
+                    "baseline_ms": baseline_ms,
+                    "threshold_ms": latency_threshold,
+                    "deviation_ms": current.response_time_ms - baseline_ms,
+                },
                 fingerprint="latency",
             )
         )
@@ -131,7 +140,13 @@ def classify(current: MeasurementView, previous: MeasurementView | None, baselin
                 severity="medium",
                 title="Performance score regression",
                 symptoms=[f"Performance score moved from {previous_score:.0f} to {performance_score:.0f}."],
-                evidence={"current": performance_score, "previous": previous_score, "source": "pagespeed"},
+                evidence={
+                    "current": performance_score,
+                    "previous": previous_score,
+                    "threshold_points": 20,
+                    "deviation_points": previous_score - performance_score,
+                    "source": "pagespeed",
+                },
                 fingerprint="performance-regression",
             )
         )

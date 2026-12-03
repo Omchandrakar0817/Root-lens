@@ -40,12 +40,12 @@ export function SiteHeader() {
         <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {nav.map((item) => (
             <Link key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined}
-              className={`group relative px-3 py-2 text-sm font-medium no-underline transition-colors ${active(item.href) ? "text-brand dark:text-indigo-300" : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"}`}>
+              className={`group relative px-3 py-2 text-sm font-medium no-underline transition-colors ${active(item.href) ? "text-brand dark:text-indigo-300" : "text-slate-600 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"}`}>
               {item.label}
               <span className={`absolute inset-x-3 -bottom-px h-0.5 origin-left rounded-full bg-brand transition-transform duration-300 ${active(item.href) ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
             </Link>
           ))}
-          <Link href="/dashboard" className={`group relative px-3 py-2 text-sm font-medium no-underline ${pathname.startsWith("/dashboard") ? "text-brand" : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"}`}>
+          <Link href="/dashboard" className={`group relative px-3 py-2 text-sm font-medium no-underline ${pathname.startsWith("/dashboard") ? "text-brand" : "text-slate-600 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"}`}>
             Dashboard
             <span className="absolute inset-x-3 -bottom-px h-0.5 origin-left scale-x-0 rounded-full bg-brand transition-transform duration-300 group-hover:scale-x-100" />
           </Link>
@@ -62,7 +62,7 @@ export function SiteHeader() {
             </>
           ) : (
             <>
-              <LinkButton href="/login" variant="secondary">Log in</LinkButton>
+              <LinkButton href="/login" variant="secondary" className="dark:!text-white">Log in</LinkButton>
               <LinkButton href="/register" arrow>Register</LinkButton>
             </>
           )}
@@ -123,7 +123,7 @@ export function SiteFooter() {
             <h2 className="font-sans text-sm font-semibold">{col.title}</h2>
             <ul className="mt-3 space-y-2">
               {col.links.map(([href, label]) => (
-                <li key={href}><Link href={href} className="text-sm text-slate-600 no-underline hover:text-brand dark:text-slate-400 dark:hover:text-white">{label}</Link></li>
+                <li key={href}><Link href={href} className="text-sm text-slate-600 no-underline hover:text-brand dark:text-slate-200 dark:hover:text-white">{label}</Link></li>
               ))}
             </ul>
           </nav>

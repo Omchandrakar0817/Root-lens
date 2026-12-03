@@ -17,7 +17,7 @@ export function FeatureExplorer() {
       <div role="tablist" aria-orientation="vertical" aria-label="Features" onKeyDown={onKey} className="grid grid-cols-2 gap-1 md:block md:space-y-px md:border-l md:border-slate-300/70 md:dark:border-white/10">
         {features.map((x, n) => (
           <button key={x.title} role="tab" type="button" aria-selected={n === i} tabIndex={n === i ? 0 : -1} onClick={() => setI(n)}
-            className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition md:-ml-px md:rounded-none md:border-l-2 ${n === i ? "bg-brand/10 text-brand md:border-brand dark:text-indigo-200" : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"}`}>
+            className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition md:-ml-px md:rounded-none md:border-l-2 ${n === i ? "bg-brand/10 text-brand md:border-brand dark:text-indigo-200" : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"}`}>
             <x.icon className="h-4 w-4 flex-none" aria-hidden /> <span className="truncate">{x.title}</span>
           </button>
         ))}

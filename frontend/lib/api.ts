@@ -53,7 +53,7 @@ async function refreshSession(refreshToken: string): Promise<Session | null> {
   return refreshPromise;
 }
 
-export async function api<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
+async function authenticatedFetch(path: string, options: RequestInit, retry: boolean): Promise<Response> {
   const session = loadSession();
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "application/json");
@@ -67,7 +67,7 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
   if (response.status === 401 && retry && session?.refresh_token && !path.startsWith("/auth/login")) {
     const next = await refreshSession(session.refresh_token);
     if (next) {
-      return api<T>(path, options, false);
+      return authenticatedFetch(path, options, false);
     }
     clearSession();
     if (typeof window !== "undefined") {
@@ -85,8 +85,18 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
     }
     throw new Error(typeof detail === "string" ? detail : "Request failed");
   }
+  return response;
+}
+
+export async function api<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
+  const response = await authenticatedFetch(path, options, retry);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
+}
+
+export async function apiBlob(path: string): Promise<Blob> {
+  const response = await authenticatedFetch(path, {}, true);
+  return response.blob();
 }
 
 export async function logoutSession() {

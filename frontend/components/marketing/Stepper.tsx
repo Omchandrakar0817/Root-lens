@@ -42,8 +42,8 @@ export function Stepper() {
       <div role="tablist" aria-label="Monitoring steps" onKeyDown={onKey} className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-6 md:gap-0">
         {steps.map((x, k) => (
           <button key={x.title} role="tab" type="button" aria-selected={k === i} tabIndex={k === i ? 0 : -1} onClick={() => go(k)}
-            className={`rounded-xl px-2 py-3 text-center text-sm font-semibold transition md:bg-transparent ${k === i ? "bg-brand/15 text-brand dark:text-white" : "bg-slate-100 text-slate-500 hover:text-slate-900 dark:bg-white/5 dark:hover:text-white md:dark:bg-transparent"}`}>
-            <span className="block text-xs opacity-60">0{k + 1}</span>{x.title}
+            className={`rounded-xl px-2 py-3 text-center text-sm font-semibold transition md:bg-transparent ${k === i ? "bg-brand/15 text-brand dark:text-white" : "bg-slate-100 text-slate-700 hover:text-slate-900 dark:bg-white/5 dark:text-slate-200 dark:hover:text-white md:dark:bg-transparent"}`}>
+            <span className="block text-xs text-slate-600 dark:text-slate-300">0{k + 1}</span>{x.title}
           </button>
         ))}
       </div>

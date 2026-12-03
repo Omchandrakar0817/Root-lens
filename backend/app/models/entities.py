@@ -370,6 +370,7 @@ class MonitoringAgent(UUIDMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    offline_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -382,11 +383,41 @@ class AgentMetric(UUIDMixin, Base):
     cpu_percent: Mapped[float | None] = mapped_column(Float)
     memory_percent: Mapped[float | None] = mapped_column(Float)
     disk_percent: Mapped[float | None] = mapped_column(Float)
+    uptime_seconds: Mapped[int | None] = mapped_column(Integer)
     network: Mapped[dict] = mapped_column(_JSONB, nullable=False, default=dict)
     processes: Mapped[list] = mapped_column(_JSONB, nullable=False, default=list)
     logs: Mapped[list] = mapped_column(_JSONB, nullable=False, default=list)
 
-    __table_args__ = (Index("ix_agent_metrics_agent_time", "agent_id", "recorded_at"),)
+    __table_args__ = (
+        Index("ix_agent_metrics_agent_time", "agent_id", "recorded_at"),
+        Index("ix_agent_metrics_recorded_at", "recorded_at"),
+    )
+
+
+class NotificationDelivery(UUIDMixin, Base):
+    __tablename__ = "notification_deliveries"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(_UUID(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    incident_id: Mapped[uuid.UUID | None] = mapped_column(_UUID(), ForeignKey("incidents.id", ondelete="CASCADE"))
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(_UUID(), ForeignKey("monitoring_agents.id", ondelete="CASCADE"))
+    website_id: Mapped[uuid.UUID | None] = mapped_column(_UUID(), ForeignKey("websites.id", ondelete="SET NULL"))
+    event_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    subject: Mapped[str] = mapped_column(String(300), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    html_body: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_key", name="uq_notification_user_event"),
+        Index("ix_notification_delivery_queue", "status", "next_attempt_at"),
+    )
 
 
 class SimulatorRun(UUIDMixin, Base):

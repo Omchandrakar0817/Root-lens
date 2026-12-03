@@ -36,7 +36,7 @@ export default function SettingsPage() {
       if (session) saveSession({ ...session, user: updated });
       if (theme === "dark" || theme === "light") { document.documentElement.classList.toggle("dark", theme === "dark"); localStorage.setItem("theme", theme); }
       else { localStorage.removeItem("theme"); document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches); }
-      const presets: Record<string, string> = { indigo: "84 104 255", cyan: "8 145 178", emerald: "5 150 105", violet: "124 58 237", rose: "225 29 72" };
+      const presets: Record<string, string> = { indigo: "67 82 205", cyan: "3 105 131", emerald: "4 120 87", violet: "109 40 217", rose: "190 18 60" };
       const rgb = presets[accent] || presets.indigo;
       document.documentElement.style.setProperty("--brand-rgb", rgb);
       localStorage.setItem("accent", accent);

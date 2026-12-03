@@ -1,6 +1,7 @@
 import ssl
 
 from celery import Celery
+from celery.schedules import crontab
 
 from app.core.config import get_settings
 
@@ -24,11 +25,25 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     task_reject_on_worker_lost=True,
     broker_connection_retry_on_startup=True,
+    broker_connection_timeout=2,
+    task_publish_retry=False,
     beat_schedule={
         "dispatch-due-monitors": {
             "task": "app.workers.tasks.dispatch_due_monitors",
             "schedule": 30.0,
-        }
+        },
+        "purge-old-agent-metrics": {
+            "task": "app.workers.tasks.purge_old_agent_metrics",
+            "schedule": crontab(hour=3, minute=0),
+        },
+        "process-notification-queue": {
+            "task": "app.workers.tasks.process_notification_queue",
+            "schedule": 30.0,
+        },
+        "detect-agent-offline": {
+            "task": "app.workers.tasks.detect_agent_offline",
+            "schedule": 60.0,
+        },
     },
     timezone="UTC",
 )

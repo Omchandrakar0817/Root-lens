@@ -1,8 +1,7 @@
 import uuid
-from datetime import datetime
-from typing import Any
+from datetime import UTC, datetime, timedelta
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ORMModel(BaseModel):
@@ -86,19 +85,54 @@ class AgentCreate(BaseModel):
     website_id: uuid.UUID | None = None
 
 
+class AgentNetworkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    bytes_sent: int | None = Field(default=None, ge=0)
+    bytes_recv: int | None = Field(default=None, ge=0)
+    packets_sent: int | None = Field(default=None, ge=0)
+    packets_recv: int | None = Field(default=None, ge=0)
+
+
+class AgentProcessIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pid: int | None = Field(default=None, ge=0)
+    name: str | None = Field(default=None, max_length=128)
+    cpu_percent: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    memory_percent: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+
+
 class AgentMetricIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     recorded_at: datetime | None = None
-    cpu_percent: float | None = Field(default=None, ge=0, le=100)
-    memory_percent: float | None = Field(default=None, ge=0, le=100)
-    disk_percent: float | None = Field(default=None, ge=0, le=100)
-    network: dict[str, Any] = Field(default_factory=dict)
-    processes: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+    cpu_percent: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    memory_percent: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    disk_percent: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    uptime_seconds: int | None = Field(default=None, ge=0)
+    network: AgentNetworkIn = Field(default_factory=AgentNetworkIn)
+    processes: list[AgentProcessIn] = Field(default_factory=list, max_length=20)
     logs: list[str] = Field(default_factory=list, max_length=50)
 
+    @field_validator("recorded_at")
+    @classmethod
+    def validate_recorded_at(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return value
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("recorded_at must include a timezone")
+        now = datetime.now(UTC)
+        if value < now - timedelta(days=1) or value > now + timedelta(minutes=5):
+            raise ValueError("recorded_at is outside the accepted time window")
+        return value
 
-class SimulationRequest(BaseModel):
-    scenario: str
-    website_name: str | None = None
+    @field_validator("logs")
+    @classmethod
+    def validate_logs(cls, values: list[str]) -> list[str]:
+        if any(len(value) > 500 for value in values):
+            raise ValueError("log entries must be 500 characters or fewer")
+        return values
 
 
 class ReportRequest(BaseModel):

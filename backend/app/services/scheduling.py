@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -10,14 +11,18 @@ from app.models import MonitoringSchedule, ScanJob, Website
 from app.services.detection.rules import lease_is_free, next_backoff
 from app.services.monitoring import run_scan
 
+logger = logging.getLogger(__name__)
+
 
 def claim_due_schedules(db: Session, worker_id: str, limit: int = 2) -> list[MonitoringSchedule]:
     now = datetime.now(UTC)
     rows = db.scalars(
         select(MonitoringSchedule)
+        .join(Website, Website.id == MonitoringSchedule.website_id)
         .where(
             MonitoringSchedule.next_run_at <= now,
             or_(MonitoringSchedule.locked_until.is_(None), MonitoringSchedule.locked_until <= now),
+            Website.is_simulated.is_(False),
         )
         .order_by(MonitoringSchedule.next_run_at.asc())
         .limit(limit)
@@ -61,7 +66,7 @@ def execute_claimed(db: Session, schedule_id: uuid.UUID, lease_token: str) -> st
     if schedule is None or schedule.lease_token != lease_token:
         return "skipped"
     website = db.get(Website, schedule.website_id)
-    if website is None or website.monitoring_state != "active":
+    if website is None or website.is_simulated or website.monitoring_state != "active":
         finish_schedule(db, schedule_id, lease_token, "skipped", 900)
         return "skipped"
     running = db.scalars(
@@ -75,5 +80,6 @@ def execute_claimed(db: Session, schedule_id: uuid.UUID, lease_token: str) -> st
         finish_schedule(db, schedule_id, lease_token, "succeeded", website.config.interval_seconds if website.config else 900)
         return "succeeded"
     except Exception:  # noqa: BLE001
+        logger.exception("Scheduled scan failed for website %s", website.id)
         finish_schedule(db, schedule_id, lease_token, "failed", website.config.interval_seconds if website.config else 900)
         return "failed"

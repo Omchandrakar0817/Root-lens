@@ -147,6 +147,12 @@ def analyze(incident: dict, availability: dict | None, security: dict | None, pe
                 [str(agent or evidence)],
             )
         )
+        if evidence.get("memory_percent") is not None and evidence["memory_percent"] >= 90:
+            hypotheses.append(_item("Memory pressure or leak", "The agent's sustained memory evidence supports memory pressure as a contributor, but does not identify which process caused it.", "medium", False, [f"Memory usage: {evidence['memory_percent']}%"]))
+        if evidence.get("cpu_percent") is not None and evidence["cpu_percent"] >= 90:
+            hypotheses.append(_item("CPU saturation", "Sustained CPU evidence supports saturation as a contributor; workload or process tracing is needed to confirm the source.", "medium", False, [f"CPU usage: {evidence['cpu_percent']}%"]))
+        if evidence.get("disk_percent") is not None and evidence["disk_percent"] >= 90:
+            hypotheses.append(_item("Disk capacity pressure", "Sustained disk usage supports capacity pressure, but free inodes, writes, and application behavior still need verification.", "medium", False, [f"Disk usage: {evidence['disk_percent']}%"]))
     else:
         hypotheses.append(
             _item(

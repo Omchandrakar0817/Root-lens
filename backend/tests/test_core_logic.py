@@ -1,6 +1,7 @@
 import json
 import logging
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -39,6 +40,14 @@ def test_single_failure_does_not_open_downtime():
     assert confirm_failure(current, previous) is True
     detections = classify(current, previous, 200)
     assert any(item.category == "availability" and item.severity == "critical" for item in detections)
+
+
+def test_latency_detection_saves_threshold_and_deviation():
+    current = MeasurementView(True, 200, 3200, None, None, True, True)
+    detection = next(item for item in classify(current, None, 500) if item.category == "latency")
+
+    assert detection.evidence["threshold_ms"] == 2000
+    assert detection.evidence["deviation_ms"] == 2700
 
 
 def test_dns_needs_two_failures_and_rca_confirms_it():
@@ -94,6 +103,23 @@ def test_correlation_and_backoff():
     assert lease_is_free(None, now) is True
     assert lease_is_free(now - timedelta(seconds=1), now) is True
     assert lease_is_free(now + timedelta(minutes=5), now) is False
+
+
+def test_manual_scan_enqueue_uses_broker_and_logs_inline_fallback(monkeypatch, caplog):
+    from app.workers import tasks
+
+    enqueued = []
+    monkeypatch.setattr(tasks, "run_manual_scan", SimpleNamespace(delay=lambda website_id: enqueued.append(website_id)))
+    assert tasks.enqueue_scan("site-id") is True
+    assert enqueued == ["site-id"]
+
+    def fail_publish(_website_id):
+        raise OSError("broker unavailable")
+
+    monkeypatch.setattr(tasks, "run_manual_scan", SimpleNamespace(delay=fail_publish))
+    with caplog.at_level(logging.WARNING, logger="app.workers.tasks"):
+        assert tasks.enqueue_scan("site-id") is False
+    assert "falling back to inline execution" in caplog.text
 
 
 def test_gemini_fallback_without_key(monkeypatch):

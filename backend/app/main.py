@@ -15,7 +15,7 @@ settings = get_settings()
 app = FastAPI(
     title="AI-Based Incident Prediction and Root Cause Analysis",
     version="1.0.0",
-    description="Monitor public websites, detect incidents, explain evidence, and keep simulation separate from live data.",
+    description="Monitor public websites, detect incidents, explain evidence, and analyze live monitoring data.",
 )
 app.add_middleware(
     CORSMiddleware,

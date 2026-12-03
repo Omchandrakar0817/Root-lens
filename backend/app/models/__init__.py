@@ -10,6 +10,7 @@ from app.models.entities import (
     MonitoringAgent,
     MonitoringConfig,
     MonitoringSchedule,
+    NotificationDelivery,
     PerformanceResult,
     RcaAnalysis,
     RefreshToken,
@@ -44,4 +45,5 @@ __all__ = [
     "MonitoringAgent",
     "AgentMetric",
     "SimulatorRun",
+    "NotificationDelivery",
 ]

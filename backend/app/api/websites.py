@@ -46,7 +46,11 @@ def list_websites(user: User = Depends(get_current_user), db: Session = Depends(
 
 @router.post("", status_code=201)
 def create_website(body: WebsiteCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> WebsiteOut:
-    count = db.scalar(select(func.count()).select_from(Website).where(Website.user_id == user.id)) or 0
+    count = db.scalar(
+        select(func.count())
+        .select_from(Website)
+        .where(Website.user_id == user.id, Website.is_simulated.is_(False))
+    ) or 0
     if count >= settings.max_websites_per_user and user.role != "admin":
         raise HTTPException(status_code=400, detail=f"Website limit is {settings.max_websites_per_user}")
     try:
@@ -209,7 +213,12 @@ def security(website_id: uuid.UUID, user: User = Depends(get_current_user), db: 
 @router.get("/{website_id}/performance")
 def performance(website_id: uuid.UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
     website = owned_website(website_id, user, db)
-    rows = db.scalars(select(PerformanceResult).where(PerformanceResult.website_id == website.id).order_by(PerformanceResult.fetched_at.desc()).limit(10)).all()
+    rows = db.scalars(
+        select(PerformanceResult)
+        .where(PerformanceResult.website_id == website.id, PerformanceResult.is_simulated.is_(False))
+        .order_by(PerformanceResult.fetched_at.desc())
+        .limit(10)
+    ).all()
     return [
         {
             "strategy": row.strategy,

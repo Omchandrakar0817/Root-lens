@@ -16,7 +16,9 @@ from __future__ import annotations
 import os
 import pytest
 
-_REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+from app.core.config import get_settings
+
+_REDIS_URL = os.environ.get("CELERY_BROKER_URL") or os.environ.get("REDIS_URL") or get_settings().celery_broker_url
 
 
 def _redis_reachable() -> bool:

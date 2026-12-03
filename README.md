@@ -1,49 +1,51 @@
 # 🔍 RootLens
-### AI-Powered Website Monitoring, Incident Prediction & Root Cause Analysis
+
+### AI-Assisted Website and Infrastructure Monitoring with Incident Detection, Root Cause Analysis and Predictive Analytics
 
 **Monitor smarter. Detect earlier. Understand failures. Resolve faster.**
 
-![Next.js](https://img.shields.io/badge/Next.js-Frontend-000000?logo=nextdotjs)
-![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi)
-![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql)
-![Redis](https://img.shields.io/badge/Redis-Task%20Broker-DC382D?logo=redis)
-![Gemini](https://img.shields.io/badge/Google%20Gemini-AI%20Insights-4285F4)
-![License](https://img.shields.io/badge/License-Not%20Specified-lightgrey)
+
+
+
+
+
+
+
+
+\
+
 
 ---
 
 ## Overview
 
-**RootLens** is a full-stack, AI-assisted website monitoring and incident management platform designed to help developers understand website health, investigate failures, and identify possible corrective actions.
+RootLens is a full-stack, AI-assisted website and infrastructure monitoring platform designed to detect operational problems, analyze incidents, identify possible root causes, forecast performance trends and provide actionable recommendations.
 
-Traditional uptime monitoring often answers one question: **Is the website available?**
+Unlike traditional uptime monitoring systems that primarily indicate whether a website is available, RootLens combines external website monitoring, authorized internal server telemetry, incident management, machine learning and generative AI within a unified platform.
 
-RootLens aims to go further by connecting website monitoring with incident tracking, root cause analysis, AI-generated explanations, and historical performance forecasting.
+The system uses real monitoring measurements and historical observations to help developers, website owners and IT teams understand system health and make informed troubleshooting decisions.
 
-The platform combines real HTTP monitoring, PostgreSQL-backed incident history, statistical anomaly detection, machine learning, and Google Gemini in a unified dashboard.
+## Problem Statement
 
-### The Problem
+Modern websites and applications depend on multiple interconnected services. Performance degradation, server resource exhaustion, network failures and configuration problems can negatively affect availability and user experience.
 
-Website failures can be difficult to investigate because monitoring data, incident history, performance trends, and troubleshooting information may be scattered across different tools.
+Traditional monitoring tools may provide alerts without sufficient explanations or actionable recommendations. Developers often need to investigate multiple systems manually to identify possible causes.
 
-Small development teams and individual website owners may need a simpler way to understand:
+RootLens addresses this problem by integrating monitoring, incident detection, evidence-based analysis, AI-assisted recommendations, predictive analytics and reporting into a single platform.
 
-- Whether a website is currently reachable.
-- What error was observed during a failed scan.
-- When an incident started and how it progressed.
-- Which causes are plausible based on available evidence.
-- What actions could help investigate or resolve the issue.
-- Whether response-time trends suggest performance degradation.
+## Objectives
 
-### Our Approach
-
-RootLens organizes these capabilities into a connected workflow:
-
-**Website Monitoring → Incident Detection → Root Cause Analysis → AI Recommendations → Performance Analytics → Reports**
-
-The platform is designed around observable evidence. It distinguishes confirmed measurements from AI-generated hypotheses and separates real monitoring data from synthetic simulations.
+- Monitor website availability and performance using real measurements.
+- Collect internal infrastructure metrics through authorized monitoring agents.
+- Automatically detect incidents and abnormal system behavior.
+- Classify incidents according to severity.
+- Provide evidence-based root cause analysis.
+- Generate AI-assisted troubleshooting recommendations.
+- Analyze historical performance using statistical and machine learning techniques.
+- Forecast future resource and response-time trends.
+- Deliver informative email notifications.
+- Generate professional, human-readable monitoring reports.
+- Maintain secure, account-specific access to monitoring information.
 
 ---
 
@@ -51,212 +53,267 @@ The platform is designed around observable evidence. It distinguishes confirmed 
 
 ### 1. Website Monitoring
 
-Monitor public websites using actual HTTP requests and store the results for historical analysis.
+RootLens performs real website checks and stores observations for historical analysis.
 
-**Capabilities include:**
-
-- Website availability and HTTP status checks.
-- Response-time measurements in milliseconds.
-- Connection failure and timeout reporting.
-- SSL/TLS certificate information.
-- Security-header inspection.
-- SEO and accessibility-related signals from public HTML.
+- HTTP availability and status monitoring.
+- Website response-time measurement.
+- Connection failure and timeout detection.
+- DNS resolution checks.
+- SSL/TLS certificate inspection.
+- Security-header analysis.
+- Basic SEO and accessibility-related observations.
 - Optional Google PageSpeed Insights integration.
-- Manual scanning and scheduled background monitoring.
-- Website-specific monitoring history.
+- Manual and scheduled monitoring.
+- Website-specific historical records.
 
-**Why it matters:** Users can inspect website health without relying solely on a generic healthy/down indicator.
+### 2. Infrastructure and Server Monitoring
 
-### 2. Intelligent Incident Management
+RootLens supports authorized internal monitoring through a lightweight Python monitoring agent.
 
-RootLens tracks detected website failures and performance problems as incidents.
+The agent collects:
 
-**Capabilities include:**
+- CPU utilization.
+- RAM utilization.
+- Disk utilization.
+- Network activity.
+- System uptime.
+- Agent heartbeat and connectivity status.
 
-- Incident detection based on monitoring evidence.
+Users can register individual agents, securely generate access tokens, download the monitoring agent and install it on authorized computers or servers.
+
+Agents may be associated with monitored websites or operate independently.
+
+The platform supports historical resource visualization, sustained resource incident detection, offline detection, recovery tracking and resource forecasting.
+
+**Important:** Public website monitoring cannot directly reveal internal server resource usage. Internal metrics require an authorized monitoring agent.
+
+### 3. Intelligent Incident Management
+
+RootLens converts abnormal monitoring observations into structured incident records.
+
+- Automatic incident detection.
 - Severity classification.
-- Incident timestamps and history.
-- Open, acknowledged, and resolved states.
-- Website-specific incident views.
-- Links between incidents and their analysis results.
+- Incident identification and timestamps.
+- Website-specific and infrastructure-specific incidents.
+- Open, acknowledged and resolved states.
+- Incident history and recovery tracking.
+- Duplicate incident prevention and cooldown mechanisms.
+- Links to RCA and AI-generated insights.
 
-**Why it matters:** Monitoring observations become structured records that users can investigate and manage.
+### 4. Root Cause Analysis
 
-### 3. Root Cause Analysis (RCA)
+The RCA module analyzes available monitoring evidence to identify possible explanations for detected incidents.
 
-The RCA module helps explain what the monitoring system observed and which underlying causes may be worth investigating.
+Analysis may include:
 
-**Analysis may include:**
-
-- Confirmed HTTP or connection evidence.
-- Possible failure causes.
-- Confidence information when available.
+- Observed HTTP errors.
+- Connection failures.
+- Response-time degradation.
+- DNS and SSL/TLS observations.
+- Internal resource utilization.
+- Historical performance measurements.
+- Supporting evidence.
+- Possible causes.
+- Confidence information where available.
 - Recommended investigation steps.
-- Links to related incidents and AI insights.
 
-**Important:** Public URL monitoring cannot establish every internal server cause. RootLens treats unsupported internal explanations as hypotheses rather than confirmed facts.
+RootLens distinguishes confirmed observations from suspected root causes.
 
-### 4. Gemini-Powered AI Insights
+An external website timeout, for example, does not automatically establish that the internal server CPU is overloaded.
 
-RootLens integrates Google Gemini to provide understandable explanations and actionable recommendations for real incidents.
+### 5. Google Gemini AI Integration
 
-AI insights can help users understand:
+RootLens integrates Google Gemini to generate understandable incident explanations and troubleshooting recommendations.
 
-- What problem was detected.
-- What evidence supports the incident.
-- Which causes may explain the symptoms.
-- Which troubleshooting steps should be considered.
-- What preventive actions could reduce recurrence.
+AI-assisted analysis may provide:
 
-The application also supports a rule-based fallback when the external AI service is unavailable.
+- Incident summaries.
+- Explanations of detected symptoms.
+- Possible underlying causes.
+- Potential operational impact.
+- Corrective actions.
+- Preventive recommendations.
 
-**AI safety and reliability principles:**
+A rule-based fallback is available when the external AI service cannot be accessed.
 
-- AI recommendations are not automatically treated as confirmed diagnoses.
-- Synthetic incidents do not require Gemini requests.
-- Existing analysis can be reused to avoid unnecessary API usage.
-- API failures should not prevent access to stored monitoring evidence.
+Existing analysis can be reused to reduce unnecessary API requests.
 
-### 5. Machine Learning & Performance Forecasting
+AI-generated explanations are investigative guidance rather than guaranteed diagnoses.
 
-RootLens analyzes historical response-time measurements to identify unusual behavior and estimate performance trends.
+### 6. Machine Learning and Predictive Analytics
 
-**Analytics capabilities:**
+RootLens analyzes historical monitoring measurements to identify abnormal behavior and estimate future performance trends.
 
-- Historical response-time visualization.
-- Statistical anomaly detection during cold start.
-- Isolation Forest-based anomaly detection when sufficient training data is available.
+Implemented techniques include:
+
+- Statistical anomaly detection.
+- Isolation Forest anomaly detection.
 - Linear response-time forecasting.
-- Actual versus predicted response-time charts.
-- Website-specific sample counts and model status.
+- Historical performance analysis.
+- Resource anomaly detection and forecasting.
+- Actual versus predicted performance visualization.
+- Model readiness and sample-count indicators.
 
-**Forecasting requirement:** The existing forecasting workflow requires at least **20 valid real response-time samples per website**.
+The existing website response-time forecasting workflow requires at least 20 valid real measurements.
 
-A forecast is a mathematical projection of observed trends, not a guarantee that an outage will occur.
+Predictions represent estimated trends based on historical observations. They do not guarantee that a future outage will occur.
 
-### 6. Incident Simulation Lab
+### 7. Professional Email Notifications
 
-The simulator provides an isolated environment for demonstrating incident scenarios without affecting real websites.
+RootLens supports transactional email notifications using Brevo or SMTP.
 
-**Example scenarios:**
+Notification capabilities include:
 
-- Synthetic CPU spikes.
-- Synthetic memory growth.
-- Synthetic database connection problems.
-- Synthetic traffic surges.
-- Synthetic API latency increases.
-- Synthetic HTTP error spikes.
-- Network and availability-related scenarios.
+- Website availability alerts.
+- Website performance degradation alerts.
+- Infrastructure resource alerts.
+- Agent offline notifications.
+- Anomaly notifications.
+- Incident recovery notifications.
 
-Simulation data is artificial and intended for testing, education, and demonstration.
+Branded HTML emails include available information such as:
 
-**Real incidents and synthetic incidents must remain clearly distinguishable.**
+- RootLens logo and product identity.
+- Affected website name and URL.
+- Server or monitoring agent name.
+- Incident identification.
+- Severity and status.
+- Detection timestamp.
+- Current metrics and historical baselines.
+- Confirmed evidence.
+- Available RCA findings and AI recommendations.
+- Recovery details.
+- Links to relevant authenticated application pages.
+- Notification preferences and support information.
 
-### 7. Reports & Historical Insights
+The notification system includes plain-text fallback, persisted delivery records, retry handling, cooldowns and deduplication.
 
-The reporting module summarizes information already stored by the monitoring platform.
+### 8. Professional Reports and Data Export
 
-Reports may include:
+RootLens generates structured reports using saved monitoring information.
 
-- Monitored websites and latest health observations.
-- Response-time measurements.
-- Scan history.
-- Incident records.
+Reports may contain:
+
+- Executive summaries.
+- Website or server identification.
+- Reporting period.
+- Availability observations.
+- Response-time statistics.
+- Performance charts.
+- DNS and SSL/TLS information.
+- Available PageSpeed results.
+- Incident history.
 - Root cause analysis.
-- Available AI insight records.
+- AI recommendations.
+- Machine learning anomalies and forecasts.
+- Infrastructure telemetry.
 
-Reports should represent actual stored data rather than inventing uptime percentages or missing measurements.
+Supported export formats:
 
-### 8. Unified Dashboard
+| Format | Purpose                                   |
+| ------ | ----------------------------------------- |
+| PDF    | Professional, branded A4 reports          |
+| CSV    | Spreadsheet and tabular data analysis     |
+| JSON   | Technical integration and structured data |
 
-RootLens provides a centralized interface for navigating between monitored websites, incidents, RCA results, AI insights, analytics, simulations, and reports.
+Reports provide a human-readable preview before downloading.
 
-The interface uses a responsive dark-themed dashboard designed to make monitoring information easier to understand.
+Exports use existing saved report snapshots without triggering unnecessary monitoring, Gemini or PageSpeed API requests.
+
+Missing measurements are not fabricated.
+
+### 9. Unified Dashboard
+
+RootLens provides a responsive interface for accessing monitoring information and managing incidents.
+
+Dashboard capabilities include:
+
+- Website health overview.
+- Website management.
+- Incident management.
+- Server monitoring.
+- Root cause analysis.
+- AI insights.
+- Machine learning analytics.
+- Reports and exports.
+- Account and notification settings.
+- Light, dark and system themes.
+- Customizable interface accents.
+- Responsive navigation and consistent branding.
 
 ---
 
 ## Technology Stack
 
-| Layer | Technology | Purpose |
-|---|---|---|
-| Frontend | Next.js | Web application and routing |
-| Language | TypeScript | Type-safe frontend development |
-| Styling | Tailwind CSS | Responsive UI |
-| Visualization | Recharts | Monitoring and forecasting charts |
-| Backend | FastAPI | REST API and application logic |
-| Backend language | Python | Monitoring, analysis, and integrations |
-| ORM | SQLAlchemy | Database access |
-| Validation | Pydantic | Request and data validation |
-| Database | PostgreSQL / Supabase | Persistent application data |
-| Background jobs | Celery | Scheduled and asynchronous processing |
-| Message broker | Redis / Upstash | Task coordination |
-| Machine learning | scikit-learn | Isolation Forest anomaly detection |
-| Generative AI | Google Gemini | Incident explanations and recommendations |
-| Performance API | Google PageSpeed Insights | Website performance assessment |
+| Category                  | Technology                |
+| ------------------------- | ------------------------- |
+| Frontend                  | Next.js                   |
+| Frontend language         | TypeScript                |
+| Styling                   | Tailwind CSS              |
+| Data visualization        | Recharts                  |
+| Backend                   | FastAPI                   |
+| Backend language          | Python                    |
+| ORM                       | SQLAlchemy                |
+| Data validation           | Pydantic                  |
+| Database                  | PostgreSQL                |
+| Managed database          | Supabase                  |
+| Message broker            | Redis                     |
+| Managed Redis             | Upstash                   |
+| Background processing     | Celery                    |
+| Task scheduling           | Celery Beat               |
+| Machine learning          | scikit-learn              |
+| Generative AI             | Google Gemini             |
+| Website performance       | Google PageSpeed Insights |
+| Infrastructure monitoring | Python monitoring agent   |
+| System metrics            | psutil                    |
+| Email notifications       | Brevo / SMTP              |
+| PDF generation            | ReportLab                 |
+| Database migrations       | Alembic                   |
+| Authentication            | JWT-based authentication  |
+| Version control           | Git and GitHub            |
+| Frontend hosting target   | Vercel                    |
+| Backend hosting target    | Render                    |
 
 ---
 
-## System Architecture
+### Architecture Components
 
-```text
-                    ROOTLENS PLATFORM
+**Frontend:** Provides the user interface, authentication screens, monitoring dashboards, charts, incident workflows and report previews.
 
-                     ┌───────────────┐
-                     │     User      │
-                     │ Web Dashboard │
-                     └───────┬───────┘
-                             │
-                             ▼
-                     ┌───────────────┐
-                     │    Next.js    │
-                     │   Frontend    │
-                     └───────┬───────┘
-                             │ REST API
-                             ▼
-                     ┌───────────────┐
-                     │    FastAPI    │
-                     │    Backend    │
-                     └───────┬───────┘
-                             │
-             ┌───────────────┼───────────────┐
-             ▼               ▼               ▼
-      ┌────────────┐  ┌────────────┐  ┌────────────┐
-      │ PostgreSQL │  │   Redis    │  │   Gemini   │
-      │  Supabase  │  │  Upstash   │  │    API     │
-      └────────────┘  └──────┬─────┘  └────────────┘
-                             │
-                             ▼
-                      ┌────────────┐
-                      │   Celery   │
-                      │   Tasks    │
-                      └──────┬─────┘
-                             │
-                             ▼
-                      ┌────────────┐
-                      │ Monitoring │
-                      │  Services  │
-                      └────────────┘
+**Backend:** Handles API requests, monitoring operations, authentication, incident management and integration with external services.
 
-Additional services:
-- ML anomaly detection and forecasting
-- Google PageSpeed Insights
-- Optional monitoring agent
-- Report generation
-```
+**Database:** Stores user accounts, monitored websites, agent records, telemetry, incidents, RCA results, predictions, reports and notification delivery information.
 
-### Architecture Notes
+**Redis:** Coordinates background task communication and result handling.
 
-**Frontend:** Provides authentication screens, monitoring controls, charts, incident workflows, and reporting interfaces.
+**Celery Worker:** Executes monitoring, analysis and notification tasks asynchronously.
 
-**Backend:** Coordinates monitoring requests, stores results, manages incidents, and exposes API endpoints.
+**Celery Beat:** Schedules periodic monitoring and maintenance tasks.
 
-**Database:** Stores user accounts, monitored websites, measurements, incidents, RCA information, and other application records.
+**Monitoring Agent:** Collects authorized host-level resource measurements and submits telemetry to the backend.
 
-**Celery and Redis:** Support background monitoring and scheduled tasks.
+**Machine Learning:** Analyzes historical measurements and generates anomalies and forecasts when sufficient data exists.
 
-**Gemini:** Provides an optional AI explanation layer for incident investigation.
+**Google Gemini:** Provides AI-assisted incident explanations and recommendations.
 
-**ML services:** Analyze historical measurements and generate forecasts when the required conditions are met.
+**Brevo:** Delivers transactional email notifications through an HTTPS API.
+
+---
+
+## System Workflow
+
+1. The user registers or logs into RootLens.
+2. The user adds a website or registers a monitoring agent.
+3. RootLens performs manual or scheduled monitoring.
+4. Real observations are stored in PostgreSQL.
+5. Monitoring evidence is evaluated for abnormal behavior.
+6. Detected problems generate or update incident records.
+7. RCA evaluates available evidence and possible causes.
+8. Gemini provides AI-assisted explanations when configured.
+9. Machine learning analyzes historical trends.
+10. Notifications are queued according to user preferences.
+11. Users investigate incidents through the dashboard.
+12. Monitoring reports can be generated and exported.
 
 ---
 
@@ -272,22 +329,33 @@ incident-rca/
 │
 ├── backend/
 │   ├── app/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   ├── workers/
+│   │   ├── monitoring_agent.py
+│   │   └── main.py
 │   ├── alembic/
 │   ├── tests/
-│   ├── .env.example
+│   ├── check_connections.py
 │   ├── requirements.txt
+│   ├── alembic.ini
 │   ├── Dockerfile
-│   └── alembic.ini
+│   └── .env.example
 │
 ├── frontend/
 │   ├── app/
 │   ├── components/
 │   ├── lib/
-│   ├── .env.example
+│   ├── public/
 │   ├── package.json
 │   ├── package-lock.json
+│   ├── next.config.ts
 │   ├── Dockerfile
-│   └── vercel.json
+│   ├── vercel.json
+│   └── .env.example
 │
 ├── deploy/
 │   ├── docker-compose.yml
@@ -296,7 +364,7 @@ incident-rca/
 │
 ├── docs/
 │   ├── SETUP_SERVICES.md
-│   └── ...
+│   └── IMPLEMENTATION_REPORT.md
 │
 ├── .env.example
 ├── .gitignore
@@ -309,338 +377,532 @@ incident-rca/
 
 ### Prerequisites
 
-Install or configure the following:
-
-- Python with pip.
+- Python 3.x.
 - Node.js and npm.
+- Git.
 - PostgreSQL database.
 - Redis-compatible service.
-- Google Gemini API key (optional).
-- Google PageSpeed Insights API key (optional).
+- Google Gemini API key for optional AI integration.
+- Google PageSpeed API key for optional performance analysis.
+- Brevo API key or SMTP configuration for email notifications.
 
-For managed services, RootLens can use Supabase PostgreSQL and Upstash Redis.
+Supabase and Upstash can be used as managed PostgreSQL and Redis services.
 
-See [Service Setup](docs/SETUP_SERVICES.md) for additional instructions.
-
-### Step 1 — Clone the Repository
+### 1. Clone the Repository
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
-cd incident-rca
+git clone https://github.com/Omchandrakar0817/Root-lens.git
+cd Root-lens
 ```
 
-Replace `<YOUR_REPOSITORY_URL>` with your actual GitHub repository URL after publishing.
+### 2. Create a Python Virtual Environment
 
-### Step 2 — Configure Environment Variables
+Windows CMD:
 
-Create the backend environment file:
-
-```powershell
-Copy-Item backend/.env.example backend/.env
+```cmd
+python -m venv .venv
+.venv\Scripts\activate.bat
 ```
 
-Create the frontend environment file:
+Windows PowerShell:
 
 ```powershell
-Copy-Item frontend/.env.example frontend/.env.local
-```
-
-Configure the required database, Redis, authentication, and API settings using the supplied templates.
-
-Never commit real credentials to GitHub.
-
-**Environment variable guidance:**
-
-| Category | Configuration |
-|---|---|
-| Database | PostgreSQL connection credentials |
-| Authentication | JWT secrets and related settings |
-| Redis | Redis connection URL and credentials |
-| Gemini | Optional AI API key and supported model |
-| PageSpeed | Optional PageSpeed API key |
-| Frontend | Public backend API URL |
-| CORS | Allowed frontend origins |
-
-Refer to the actual `.env.example` files for the precise variable names.
-
-### Step 3 — Install Backend Dependencies
-
-From the project root:
-
-```powershell
-cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
 ```
 
-### Step 4 — Check Connections and Apply Migrations
+Linux or macOS:
 
-```powershell
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### 3. Install Backend Dependencies
+
+```bash
+cd backend
+python -m pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+
+Create `backend/.env` using `backend/.env.example` as a template.
+
+Create `frontend/.env.local` using `frontend/.env.example` as a template.
+
+Configure the required service credentials.
+
+#### Backend Configuration
+
+| Variable                    | Purpose                       |
+| --------------------------- | ----------------------------- |
+| DATABASE_URL                | PostgreSQL connection         |
+| REDIS_URL                   | Redis connection              |
+| CELERY_BROKER_URL           | Background task broker        |
+| CELERY_RESULT_BACKEND       | Task result backend           |
+| JWT_SECRET                  | Authentication signing secret |
+| JWT_REFRESH_SECRET          | Refresh token signing secret  |
+| CORS_ORIGINS                | Authorized frontend origins   |
+| EMAIL_PROVIDER              | Email delivery provider       |
+| BREVO_API_KEY               | Brevo authentication          |
+| BREVO_SENDER_EMAIL          | Verified sender address       |
+| BREVO_SENDER_NAME           | Email sender display name     |
+| PUBLIC_APP_URL              | Frontend URL for email links  |
+| NOTIFICATION_REPLY_TO       | Optional reply address        |
+| SUPPORT_EMAIL               | Optional support address      |
+| AGENT_METRIC_RETENTION_DAYS | Agent telemetry retention     |
+
+Configure Gemini and PageSpeed credentials using the exact variable names provided in the repository's environment templates.
+
+Never commit actual credentials or environment files.
+
+#### Frontend Configuration
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+```
+
+#### Brevo Configuration
+
+```env
+EMAIL_PROVIDER=brevo
+BREVO_API_KEY=your-brevo-api-key
+BREVO_SENDER_EMAIL=verified-sender@example.com
+BREVO_SENDER_NAME=RootLens
+
+PUBLIC_APP_URL=http://localhost:3000
+
+NOTIFICATION_REPLY_TO=support@example.com
+SUPPORT_EMAIL=support@example.com
+```
+
+Replace example values with valid configuration.
+
+The sender must be verified in Brevo. If IP restrictions are enabled, authorize the outbound IP addresses of the services sending email.
+
+For production, use the deployed frontend HTTPS URL in `PUBLIC_APP_URL`.
+
+#### Alternative SMTP Configuration
+
+```env
+EMAIL_PROVIDER=smtp
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USERNAME=your-username
+SMTP_PASSWORD=your-password
+SMTP_FROM=RootLens <verified-sender@example.com>
+SMTP_USE_TLS=true
+```
+
+### 5. Verify Connections
+
+From the backend directory:
+
+```bash
+python -m pip check
 python check_connections.py
-alembic upgrade head
 ```
 
-Use migrations against the intended database only. Review migration changes before applying them to production.
+### 6. Apply Database Migrations
 
-### Step 5 — Start FastAPI
+```bash
+python -m alembic upgrade head
+python -m alembic current
+python -m alembic heads
+```
 
-```powershell
+The latest reported migration is `20261203_0004`.
+
+Review migrations and verify the target database before applying production schema changes.
+
+### 7. Start the Backend
+
+```bash
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-Backend:
+Backend URL:
 
-http://localhost:8000
+[http://localhost:8000](http://localhost:8000)
 
 Interactive API documentation:
 
-http://localhost:8000/docs
+[http://localhost:8000/docs](http://localhost:8000/docs)
 
-### Step 6 — Start Celery Worker
+### 8. Start Celery Worker
 
-In a separate terminal, from the `backend` directory:
+Open another terminal, activate the virtual environment and enter the backend directory.
 
-```powershell
+```bash
 python -m celery -A app.workers.celery_app worker --loglevel=info --pool=solo
 ```
 
-### Step 7 — Start Celery Beat
+### 9. Start Celery Beat
 
-In another terminal, from the `backend` directory:
+Open another terminal, activate the virtual environment and enter the backend directory.
 
-```powershell
+```bash
 python -m celery -A app.workers.celery_app beat --loglevel=info
 ```
 
-Celery worker and scheduler processes are required for the corresponding background monitoring tasks.
+Only one scheduler should be active for the same monitoring workload.
 
-### Step 8 — Start the Frontend
+### 10. Start the Frontend
 
-From the project root, open another terminal:
+From the repository root:
 
-```powershell
+```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open the application:
+Open RootLens:
 
-http://localhost:3000
-
----
-
-## Application Workflow
-
-### Monitoring a Website
-
-1. Register or log in.
-2. Open the Websites page.
-3. Add a public website URL.
-4. Run a monitoring scan.
-5. Review actual HTTP status, response time, and other available measurements.
-6. Check whether an incident was detected.
-7. Open the incident and inspect its RCA evidence.
-8. Request AI-assisted recommendations when appropriate.
-9. Review historical trends and reports.
-
-### Understanding Forecasting
-
-RootLens collects response-time measurements across scans.
-
-When a website has sufficient valid real measurements, the forecasting module can estimate the direction of its response-time trend.
-
-The dashboard distinguishes historical observations from calculated predictions.
-
-**Example interpretation:**
-
-- Positive slope: response times are trending upward.
-- Negative slope: response times are trending downward.
-- Near-zero slope: relatively stable linear trend.
-
-These interpretations describe the fitted trend, not a guarantee of future behavior.
+[http://localhost:3000](http://localhost:3000)
 
 ---
 
-## Screenshots
+## How to Use RootLens
 
-Add screenshots from your running application to a folder such as `docs/screenshots/`.
+### Website Monitoring
 
-Suggested screenshots:
+1. Register a new account.
+2. Log in to RootLens.
+3. Navigate to Websites.
+4. Add a website name and URL.
+5. Configure the available monitoring settings.
+6. Run a manual scan or allow scheduled monitoring.
+7. Review availability, response time and performance observations.
+8. Investigate detected incidents.
+9. Review RCA and AI recommendations.
+10. Generate and download reports.
 
-| Screenshot | Description |
-|---|---|
-| Dashboard Overview | Website health and monitoring summary |
-| Websites | Monitored website list and scan controls |
-| Incident Management | Real incident details and status |
-| Root Cause Analysis | Evidence and possible causes |
-| AI Insights | Gemini-assisted explanations |
-| ML Analytics | Response-time history and forecast graph |
-| Simulation Lab | Synthetic incident scenarios |
-| Reports | Generated monitoring reports |
+### Server Monitoring
 
-Once screenshots are committed, embed them using Markdown:
+1. Log in to RootLens.
+2. Register a monitoring agent.
+3. Enter a descriptive agent name.
+4. Optionally associate the agent with a monitored website.
+5. Securely retain the generated agent access token.
+6. Download the monitoring agent.
+7. Install Python and required dependencies on the authorized machine.
+8. Follow the agent installation instructions.
+9. Configure the correct backend endpoint and enter the agent token.
+10. Open Server Monitoring to view real telemetry.
 
-```markdown
-![RootLens Dashboard](docs/screenshots/dashboard.png)
-```
+See [Agent Documentation](agent/README.md) for installation details.
 
-Do not publish screenshots containing API keys, private account information, access tokens, or other sensitive data.
+The agent must remain running to submit new telemetry.
 
----
+Never share agent access tokens publicly. Revoke unused or compromised tokens.
 
-## Deployment
+### Report Generation
 
-RootLens is structured for separate frontend, backend, database, and background-worker deployments.
+1. Navigate to Reports.
+2. Select the monitored website or infrastructure target.
+3. Generate a report.
+4. Review the human-readable preview.
+5. Download the PDF, CSV or JSON export.
 
-### Suggested Hosting Architecture
+### Email Notifications
 
-| Service | Deployment Option |
-|---|---|
-| Next.js frontend | Vercel |
-| FastAPI backend | Render or Railway |
-| PostgreSQL | Supabase |
-| Redis | Upstash |
-| Celery worker | Long-running background service |
-| Celery scheduler | Long-running background service |
+Configure notification preferences in the account settings.
 
-### Production Checklist
+When a qualifying incident or recovery event occurs, RootLens can queue an email containing relevant monitoring information.
 
-- [ ] Set all production environment variables.
-- [ ] Use a secure production JWT secret.
-- [ ] Configure the correct frontend API URL.
-- [ ] Configure allowed CORS origins.
-- [ ] Verify PostgreSQL and Redis connectivity.
-- [ ] Apply reviewed database migrations.
-- [ ] Deploy the backend API.
-- [ ] Deploy the frontend.
-- [ ] Configure background workers and scheduling if required.
-- [ ] Verify authentication and user-specific data access.
-- [ ] Test real website scans and incident creation.
-- [ ] Verify AI integration and API quota handling.
-- [ ] Verify forecasting with sufficient historical samples.
-- [ ] Verify report generation end-to-end.
-- [ ] Confirm that synthetic data is excluded from real monitoring statistics.
-- [ ] Verify that no secrets or local environment files are committed.
-
-**Deployment note:** Configuration files are included for potential hosting platforms, but each deployment must be configured and verified independently.
+Email delivery requires a correctly configured provider and an active background worker.
 
 ---
 
-## Security Considerations
+## Security and Privacy
 
-RootLens is intended for authorized monitoring of public websites and connected systems.
+RootLens is designed for authorized monitoring and account-specific access.
 
-### Public Monitoring Limitations
+Security measures and practices include:
 
-Public URL checks can observe:
+- JWT-based authentication.
+- User-specific data ownership checks.
+- Protected application routes.
+- Individual monitoring agent access tokens.
+- Agent token revocation.
+- Server-side API credential management.
+- Request validation.
+- Account-scoped report access.
+- Account-scoped telemetry access.
+- Configurable CORS settings.
+- Escaping dynamic HTML email content.
+- Environment-based secret management.
 
-- HTTP responses and failures.
-- Request latency.
-- Public headers.
-- Publicly available page content.
-- Available TLS certificate information.
+### Responsible Monitoring
 
-They cannot directly observe:
+Only monitor websites and infrastructure that you own or are authorized to monitor.
 
-- Internal CPU or memory usage.
-- Private database performance.
-- Server process state.
-- Internal application logs.
-- Private network behavior.
+Respect reasonable monitoring intervals and third-party service limits.
 
-Such information requires authorized telemetry sources.
+RootLens is not intended for intrusive penetration testing or unauthorized access to private infrastructure.
 
-### AI Limitations
+### Data Accuracy
 
-Gemini-generated recommendations are investigative guidance, not guaranteed diagnoses.
+RootLens does not generate fabricated CPU, RAM, disk or availability measurements.
 
-A timeout may indicate several possible causes, including network connectivity, server unavailability, or request handling problems. It should not be presented as a confirmed HTTP 500 response unless that status was actually observed.
+Legacy synthetic monitoring records are excluded from live monitoring statistics.
 
-### Operational Safety
+Missing measurements and insufficient forecasting data should be clearly identified.
 
-- Use authorized targets.
-- Respect monitoring intervals and rate limits.
-- Do not perform intrusive vulnerability testing.
-- Protect API keys and database credentials.
-- Review production access permissions.
-- Monitor third-party API quotas.
+AI-generated hypotheses must not be presented as confirmed technical evidence.
 
 ---
 
 ## Testing and Validation
 
-The project includes backend tests and frontend type-checking support.
+### Backend Tests
 
-Example commands:
-
-**Backend:**
-
-```powershell
+```bash
 cd backend
 python -m pytest
 ```
 
-**Frontend:**
+### Frontend Type Checking
 
-```powershell
+```bash
 cd frontend
-npx tsc --noEmit
-npm run build
+npm run typecheck
 ```
 
-Successful local checks do not automatically prove that all integrations work in production.
+### Frontend Link Verification
 
-Live testing should include database connectivity, background tasks, API integrations, browser workflows, and report generation.
+```bash
+npm run check:links
+```
+
+### Frontend Linting
+
+```bash
+npm run lint
+```
+
+### Production Build
+
+```bash
+npm run build
 
 ---
 
-## Target Users
+## Deployment
 
-RootLens is designed with the following users in mind:
+RootLens is structured for independent frontend, backend, database and background-service deployment.
 
-**Individual developers:** Monitor personal websites and investigate failures.
+### Recommended Hosting Architecture
 
-**Freelancers:** Track website health across client projects.
+| Component      | Hosting Platform                |
+| -------------- | ------------------------------- |
+| Frontend       | Vercel                          |
+| Backend API    | Render                          |
+| PostgreSQL     | Supabase                        |
+| Redis          | Upstash                         |
+| Celery Worker  | Long-running background service |
+| Celery Beat    | Long-running scheduler          |
+| AI integration | Google Gemini                   |
+| Email delivery | Brevo                           |
 
-**Small development teams:** Centralize basic monitoring, incidents, and recommendations.
+### Backend Deployment
 
-**Students and educators:** Explore incident detection, anomaly analysis, AI-assisted RCA, and safe simulation scenarios.
+Recommended Render configuration:
+
+- Root directory: `backend`
+- Runtime: Python
+- Build command:
+
+```bash
+pip install -r requirements.txt
+```
+
+- Start command:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+Configure all required backend environment variables.
+
+Review the deployment definitions in `deploy/render.yaml`.
+
+### Frontend Deployment
+
+Recommended Vercel configuration:
+
+- Framework: Next.js
+- Root directory: `frontend`
+- Environment variable:
+
+```env
+NEXT_PUBLIC_API_URL=https://your-backend-url/api/v1
+```
+
+Configure the deployed frontend origin in the backend CORS settings.
+
+### Background Services
+
+Continuous scheduled monitoring requires an active Celery Worker and Celery Beat scheduler.
+
+A free backend web service alone does not provide continuous background processing.
+
+For demonstrations, background services may run locally while connected to the configured cloud database and Redis service. They will stop when the local machine is turned off.
+
+### Production Email Configuration
+
+Set `PUBLIC_APP_URL` to the deployed frontend HTTPS origin.
+
+Verify:
+
+- Brevo sender identity.
+- API key permissions.
+- Production outbound IP authorization.
+- Logo accessibility.
+- Incident and dashboard links.
+- Reply-To and support addresses.
+- Sender-domain authentication where applicable.
+
 
 ---
 
-## Future Improvements
+## Applications and Target Users
 
-Potential future enhancements include:
+RootLens is suitable for:
 
+- Individual website owners.
+- Software developers.
+- Freelancers managing client websites.
+- Small development teams.
+- IT administrators.
+- Students and researchers.
+- Educational demonstrations of AI-assisted monitoring.
+- Authorized infrastructure monitoring.
+
+---
+
+## Advantages
+
+- Centralized website and infrastructure monitoring.
+- Real monitoring measurements.
+- Automated incident detection.
+- Evidence-based root cause investigation.
+- AI-assisted troubleshooting.
+- Historical performance visualization.
+- Machine learning-based anomaly detection.
+- Predictive performance analysis.
+- Informative email notifications.
+- Professional downloadable reports.
+- Responsive and customizable interface.
+- Separation of confirmed evidence and AI hypotheses.
+
+---
+
+## Limitations
+
+- Public website monitoring cannot directly access private server resources.
+- Internal monitoring requires an authorized agent.
+- The agent must remain active to submit telemetry.
+- Forecasting requires sufficient historical measurements.
+- Predictions cannot guarantee future incident occurrence.
+- Gemini-generated recommendations may require human verification.
+- Third-party services are subject to quotas and availability.
+- Continuous monitoring requires reliable background-service hosting.
+- Network interruptions can affect monitoring and task execution.
+- Report-email delivery is not currently implemented; reports are accessed through the dashboard.
+- The platform is not a replacement for comprehensive enterprise observability systems.
+
+---
+
+## Future Scope
+
+Potential future improvements include:
+
+- Advanced time-series forecasting models.
+- Improved model accuracy evaluation.
+- Multi-service incident correlation.
+- Application log and distributed tracing integrations.
+- Container and Kubernetes monitoring.
 - Additional notification channels.
-- More configurable alert thresholds.
-- Expanded monitoring integrations.
-- Improved forecasting evaluation and model monitoring.
-- More advanced incident correlation.
-- Team collaboration and role-based workflows.
-- Additional reporting and export options.
-- Production observability and operational dashboards.
+- Configurable alert thresholds.
+- Team collaboration and role-based access.
+- Scheduled email report delivery.
+- Advanced report customization.
+- Expanded infrastructure monitoring integrations.
+- Production observability and scalability improvements.
 
-These are potential enhancements, not claims of currently implemented features.
+These are proposed future enhancements, not claims of currently implemented functionality.
 
 ---
 
-## Project Scope
+## Screenshots
 
-RootLens is an educational and practical implementation of AI-assisted website monitoring and incident analysis.
+Recommended screenshots for project documentation:
 
-It demonstrates how monitoring evidence, incident workflows, statistical analysis, and generative AI can be connected in a single application.
+- Landing page.
+- Login and registration.
+- Dashboard overview.
+- Website monitoring.
+- Server monitoring.
+- Incident management.
+- Root cause analysis.
+- AI recommendations.
+- Machine learning analytics.
+- Professional PDF report.
+- Branded email notification.
+- Light and dark themes.
 
-It is not presented as a replacement for enterprise observability systems or as a guarantee of accurate incident prediction.
+Add actual application screenshots to `docs/screenshots/` before embedding them in this README.
+
+Do not publish screenshots containing API keys, access tokens, private user information or database credentials.
+
+---
+
+## References and Documentation
+
+- [Next.js Documentation](https://nextjs.org/docs)
+- [FastAPI Documentation](https://fastapi.tiangolo.com/)
+- [Python Documentation](https://docs.python.org/3/)
+- [PostgreSQL Documentation](https://www.postgresql.org/docs/)
+- [Supabase Documentation](https://supabase.com/docs)
+- [Redis Documentation](https://redis.io/docs/)
+- [Upstash Documentation](https://upstash.com/docs)
+- [Celery Documentation](https://docs.celeryq.dev/)
+- [Scikit-learn Documentation](https://scikit-learn.org/stable/)
+- [Google Gemini API Documentation](https://ai.google.dev/gemini-api/docs)
+- [Google PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/about)
+- [Brevo API Documentation](https://developers.brevo.com/)
+- [SQLAlchemy Documentation](https://docs.sqlalchemy.org/)
+- [Alembic Documentation](https://alembic.sqlalchemy.org/)
+
+---
+
+## Project Information
+
+**Project Name:** RootLens
+
+**Project Title:** AI-Assisted Website and Infrastructure Monitoring with Incident Detection, Root Cause Analysis and Predictive Analytics
+
+**Project Type:** Academic Minor Project
+
+**Domain:** Artificial Intelligence, Machine Learning, Full-Stack Web Development and IT Infrastructure Monitoring
+
+**Repository:** [https://github.com/Omchandrakar0817/Root-lens](https://github.com/Omchandrakar0817/Root-lens)
+
+---
+
+## License
+
+No license has been specified in the supplied project documentation. Review the repository for an applicable license before redistribution or reuse.
 
 ---
 
 ## Project Vision
 
-**Detect → Explain → Predict → Resolve**
+**Monitor → Detect → Analyze → Predict → Resolve**
 
-RootLens aims to help users move from discovering a website problem to understanding the evidence and choosing appropriate next steps.
+RootLens aims to transform raw monitoring measurements into understandable evidence, actionable insights and informed operational decisions.
 
 **RootLens — Turning Monitoring Data into Actionable Insight.**

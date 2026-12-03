@@ -32,7 +32,7 @@ def get_current_user(
 
 def owned_website(website_id: uuid.UUID, user: User, db: Session) -> Website:
     website = db.get(Website, website_id)
-    if website is None or (website.user_id != user.id and user.role != "admin"):
+    if website is None or website.is_simulated or (website.user_id != user.id and user.role != "admin"):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Website not found")
     return website
 
